@@ -154,6 +154,22 @@ Thumbs.db
 *#*#
 /.kotlin/
 /assets/assets.txt
+/core/assets/assets.txt
+
+## Build output (any module):
+build/
+out/
+bin/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+
+## macOS native libs accidentally copied into assets (libGDX natives come from gradle dependencies):
+/core/assets/*.dylib
+
+## IDE (VS Code / misc):
+.vscode/
+.fleet/
+*.log
 
 ## Special cases:
 
