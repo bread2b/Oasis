@@ -120,11 +120,10 @@ public class GameScreen implements Screen,  InputProcessor{
         // 鼠标左键：只有在背包没打开 & 没点到 UI 才允许种地
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
 
-            if (hud.handleClick(Gdx.input.getX(), Gdx.input.getY(), player)) {
-                return; // UI 已处理
+            // UI 点击由 touchDown → hud.onMouseDown 处理，这里只负责挡住 UI 区域
+            if (!hud.isMouseOnUI(Gdx.input.getX(), Gdx.input.getY())) {
+                world.tryPlantAtHover(player);
             }
-
-        world.tryPlantAtHover(player);
         }
 
 

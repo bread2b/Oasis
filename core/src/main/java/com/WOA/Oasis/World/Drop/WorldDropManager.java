@@ -81,7 +81,8 @@ public class WorldDropManager {
         }
 
         // 普通物品
-        if (player.Getbag().Additem(drop.Item, drop.Amount)) {
+        drop.Amount -= player.Getbag().Additem(drop.Item, drop.Amount);
+        if (drop.Amount <= 0) {
             drops.removeIndex(i);
         }
     }

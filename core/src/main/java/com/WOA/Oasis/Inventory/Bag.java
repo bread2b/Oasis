@@ -41,11 +41,11 @@ public class Bag {
 
     /**
      * 向背包加入物品
-     * @return true = 全部加入成功
+     * @return 实际加入的数量（0 = 一个都没放进去）
      */
-    public boolean Additem(Item item, int amount) {
+    public int Additem(Item item, int amount) {
 
-        if (item == null || amount <= 0) return false;
+        if (item == null || amount <= 0) return 0;
 
         int remain = amount;
 
@@ -67,7 +67,7 @@ public class Bag {
             }
         }
 
-        return remain == 0;
+        return amount - remain;
     }
     /**
      * 判断背包是否能加入这些物品
@@ -78,18 +78,16 @@ public class Bag {
 
     for (ItemStack stack : slots) {
 
-        // 空格子 → 一定能放
+        // 空格子 → 可放一整组
         if (stack.Isempty()) {
-            return true;
+            remain -= item.Maxstack;
+        }
+        // 同类物品 → 看还能堆多少
+        else if (stack.Canstack(item)) {
+            remain -= item.Maxstack - stack.Amount;
         }
 
-        // 同类物品 → 看还能不能堆
-        if (stack.Item == item) {
-            int canAdd = item.Maxstack - stack.Amount;
-            if (canAdd > 0) {
-                return true;
-            }
-        }
+        if (remain <= 0) return true;
     }
 
     return false;

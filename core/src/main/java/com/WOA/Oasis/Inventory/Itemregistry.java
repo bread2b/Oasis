@@ -1,6 +1,7 @@
 package com.WOA.Oasis.Inventory;
 
 import com.WOA.Oasis.Inventory.Items.Wooditem;
+import com.WOA.Oasis.Inventory.Items.crops.BananaItem;
 import com.WOA.Oasis.Inventory.Items.crops.Coconutitem;
 import com.WOA.Oasis.Inventory.Items.crops.CornItem;
 import com.WOA.Oasis.Inventory.Items.crops.Mangoitem;
@@ -14,6 +15,7 @@ public final class ItemRegistry {
 
     // ===== 资源 =====
     public static final Item Mango    = new Mangoitem();
+    public static final Item Banana   = new BananaItem();
     public static final Item Coconut  = new Coconutitem();
     public static final Item Wood     = new Wooditem();
     public static final Item Corn    = new CornItem();

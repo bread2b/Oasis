@@ -16,7 +16,7 @@ public class WheatCrop extends Crop {
     };
 
     public WheatCrop(float x, float y, int stage) {
-        super(CropType.CORN, x, y);
+        super(CropType.WHEAT, x, y);
         this.stage = stage;
     }
 

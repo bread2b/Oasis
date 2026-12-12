@@ -34,7 +34,7 @@ public class BananaTree extends TreeBase {
 
         if (type == DropType.HARVEST) {
 
-            drops.add(new Dropresult(DropType.HARVEST, ItemRegistry.Coconut, 2));
+            drops.add(new Dropresult(DropType.HARVEST, ItemRegistry.Banana, 2));
         }
 
         if (type == DropType.CHOP) {

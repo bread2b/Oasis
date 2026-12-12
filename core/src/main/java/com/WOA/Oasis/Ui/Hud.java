@@ -531,32 +531,4 @@ public class Hud {
             && y >= bagY && y <= bagY + bagH;
     }
 
-    public boolean handleClick(float screenX, float screenY, Player player) {
-        mouseX = screenX;
-        mouseY = screenHeight - screenY;
-
-        // 背包
-        int bagSlot = getBagSlotAt(mouseX, mouseY);
-        if (bagSlot != -1) {
-            ItemStack stack = player.Getbag().get(bagSlot);
-            if (stack != null && !stack.Isempty()) {
-                draggingStack = stack;
-                dragFromIndex = bagSlot;
-                isDragging = true;
-            }
-            return true; // 👈 吃掉事件
-        }
-
-        
-
-        // 工具栏
-        int slot = getToolbarSlotAt(mouseX, mouseY);
-        if (slot != -1) {
-            player.Getbag().Selecthotbar(slot);
-            return true;
-        }
-
-        return false;
-    }
-
 }

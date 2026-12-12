@@ -12,15 +12,6 @@ public class CropManager {
         crops.add(crop);
     }
 
-    // 如果你之后想从代码里“种植”
-    public void plant(CropType type, float x, float y) {
-        switch (type) {
-            case CORN:
-                crops.add(new CornCrop(x, y, 0));
-                break;
-        }
-    }
-
     public void update(float delta) {
         for (Crop crop : crops) {
             crop.update(delta);
