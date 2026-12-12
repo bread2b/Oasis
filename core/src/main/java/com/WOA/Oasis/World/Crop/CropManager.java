@@ -1,6 +1,7 @@
 package com.WOA.Oasis.World.Crop;
 
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.WOA.Oasis.Balance;
 import com.badlogic.gdx.utils.Array;
 
 public class CropManager {
@@ -24,12 +25,14 @@ public class CropManager {
         }
     }
 
-    public boolean tryHarvest(float x, float y) {
+    /** 传入玩家中心点；与作物地块中心（16x16）比较 */
+    public boolean tryHarvest(float playerCenterX, float playerCenterY) {
+        float r = Balance.CROP_INTERACT_RADIUS;
         for (int i = crops.size - 1; i >= 0; i--) {
             Crop crop = crops.get(i);
-            if (crop.isMature()
-                    && Math.abs(crop.getX() - x) < 16
-                    && Math.abs(crop.getY() - y) < 16) {
+            float dx = playerCenterX - (crop.getX() + 8f);
+            float dy = playerCenterY - (crop.getY() + 8f);
+            if (crop.isMature() && dx * dx + dy * dy <= r * r) {
 
                 crop.harvest();
                 crops.removeIndex(i);

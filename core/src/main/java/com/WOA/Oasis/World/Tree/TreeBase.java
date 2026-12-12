@@ -7,6 +7,8 @@ import com.WOA.Oasis.World.Drop.WorldDropManager;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Rectangle;
+import com.WOA.Oasis.Balance;
 import com.WOA.Oasis.Economy.CurrencyType;
 import com.WOA.Oasis.Inventory.Item;
 import com.WOA.Oasis.Inventory.Items.tool.Axeitem;
@@ -22,12 +24,14 @@ public abstract class TreeBase {
         GROWN,
         ADULT,
         HARVESTED,
-        STUMP
+        STUMP,
+        CLEARED   // 树桩已清理，等待在原地重新长出
     }
 
     protected float x, y;
     protected State state;
     protected int hp;
+    private float regrowTimer = 0f;
 
     // ⭐ 子类必须提供贴图
     protected abstract Texture getSaplingTex();
@@ -74,22 +78,46 @@ public abstract class TreeBase {
         // ⛏ 镐子：清树桩
         if (item instanceof Pickitem) {
             if (state == State.STUMP) {
-                return true; // 告诉外部：可以删掉
+                // 清理树桩：树对象保留在原地，计时后重新长出（不再从世界移除）
+                state = State.CLEARED;
+                regrowTimer = 0f;
             }
         }
         return false;
     }
 
     public void update(float delta) {
-        // 留给以后：生长 / 再结果
+        if (state == State.HARVESTED) {
+            regrowTimer += delta;
+            if (regrowTimer >= Balance.FRUIT_REGROW_SECONDS) {
+                regrowTimer = 0f;
+                state = State.ADULT;
+            }
+        } else if (state == State.CLEARED) {
+            regrowTimer += delta;
+            if (regrowTimer >= Balance.STUMP_REGROW_SECONDS) {
+                regrowTimer = 0f;
+                hp = 3;
+                state = State.ADULT;
+            }
+        }
+    }
+
+    /** 树干碰撞盒（写入 out）；已清理的树没有碰撞 */
+    public boolean getTrunkRect(Rectangle out) {
+        if (state == State.CLEARED) return false;
+        float w = getAdultTex().getWidth();
+        out.set(x + (w - Balance.TRUNK_WIDTH) / 2f, y, Balance.TRUNK_WIDTH, Balance.TRUNK_HEIGHT);
+        return true;
     }
 
     public void render(SpriteBatch batch) {
+        if (state == State.CLEARED) return;
         Texture tex = switch (state) {
             case SAPLING -> getSaplingTex();
             case GROWN, ADULT -> getAdultTex();
             case HARVESTED -> getHarvestedTex();
-            case STUMP -> getStumpTex();
+            case STUMP, CLEARED -> getStumpTex();
         };
 
         batch.draw(tex, x, y);
@@ -118,11 +146,15 @@ public abstract class TreeBase {
         }
     }
 
-    // ⭐ 交互范围
-    public boolean isNear(float px, float py) {
-        float dx = Math.abs(px - x);
-        float dy = Math.abs(py - y);
-        return dx < 30 && dy < 30;
+    // ⭐ 交互范围：传入玩家中心点，与树干底部中心比较
+    public boolean isNear(float playerCenterX, float playerCenterY) {
+        if (state == State.CLEARED) return false;
+        float tx = x + getAdultTex().getWidth() / 2f;
+        float ty = y + Balance.TRUNK_HEIGHT / 2f;
+        float dx = playerCenterX - tx;
+        float dy = playerCenterY - ty;
+        float r = Balance.TREE_INTERACT_RADIUS;
+        return dx * dx + dy * dy <= r * r;
     }
 
     // 对外判断

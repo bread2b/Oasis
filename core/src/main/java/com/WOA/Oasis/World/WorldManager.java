@@ -99,6 +99,29 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
     public void update(float delta, Player player) {
         dropManager.Update(player, delta);
         cropManager.update(delta);
+        for (TreeBase tree : trees) {
+            tree.update(delta);
+        }
+    }
+
+    public int getMapWidthPx() {
+        return map.getProperties().get("width", Integer.class) * map.getProperties().get("tilewidth", Integer.class);
+    }
+
+    public int getMapHeightPx() {
+        return map.getProperties().get("height", Integer.class) * map.getProperties().get("tileheight", Integer.class);
+    }
+
+    private final Rectangle trunkTmp = new Rectangle();
+
+    /** 给定矩形是否与任意树干相撞 */
+    public boolean isBlocked(Rectangle box) {
+        for (TreeBase tree : trees) {
+            if (tree.getTrunkRect(trunkTmp) && trunkTmp.overlaps(box)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void render(SpriteBatch batch) {
@@ -130,7 +153,7 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
     public void handleTreeInteraction(Player player) {
         for (int i = trees.size - 1; i >= 0; i--) {
             TreeBase tree = trees.get(i);
-            if (tree.isNear(player.getX(), player.getY())) {
+            if (tree.isNear(player.getCenterX(), player.getCenterY())) {
                 boolean remove = tree.interact(player.Getbag().getSelectedItem());
                 if (remove) trees.removeIndex(i);
                 break;
@@ -140,7 +163,7 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
 
     public void handleHarvest(Player player) {
         for (TreeBase tree : trees) {
-            if (tree.isNear(player.getX(), player.getY()) && tree.canHarvest()) {
+            if (tree.isNear(player.getCenterX(), player.getCenterY()) && tree.canHarvest()) {
                 tree.harvest();
                 break;
             }
@@ -150,13 +173,13 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
     public void handleInteract(Player player) {
 
     // 1️⃣ 先采作物
-    if (cropManager.tryHarvest(player.getX(), player.getY())) {
+    if (cropManager.tryHarvest(player.getCenterX(), player.getCenterY())) {
         return;
     }
 
     // 2️⃣ 再采树的果实（不是砍树）
     for (TreeBase tree : trees) {
-        if (tree.isNear(player.getX(), player.getY()) && tree.canHarvest()) {
+        if (tree.isNear(player.getCenterX(), player.getCenterY()) && tree.canHarvest()) {
             tree.harvest();
             return;
         }

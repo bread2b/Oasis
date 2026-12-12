@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.WOA.Oasis.Player;
 import com.WOA.Oasis.Economy.CurrencyType;
+import com.WOA.Oasis.Economy.DailyOrders;
 import com.WOA.Oasis.Inventory.Bag;
 import com.WOA.Oasis.Inventory.ItemStack;
 
@@ -102,7 +103,7 @@ public class Hud {
     // =====================================================
     // Render
     // =====================================================
-    public void render(SpriteBatch batch, Player player) {
+    public void render(SpriteBatch batch, Player player, DailyOrders orders) {
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -123,7 +124,7 @@ public class Hud {
         drawCurrency(batch, player);
         drawHealthBar(batch, player);
         drawDebugInfo(batch, player);
-
+        drawOrders(batch, player, orders);
 
 
         if (isDragging && draggingStack != null && draggingStack.Item != null) {
@@ -291,6 +292,30 @@ public class Hud {
         float textY = y - iconSize / 2f + layout.height / 2f;
 
         countFont.draw(batch, layout, textX, textY);
+    }
+
+    /** 右上角（金币下方）：天数、订单、提示消息 */
+    private void drawOrders(SpriteBatch batch, Player player, DailyOrders orders) {
+        if (orders == null) return;
+
+        float scale = UI_SCALE;
+        float x = snap(screenWidth - 230f * scale);
+        float y = snap(screenHeight - 40f * scale);
+        float line = 14f * scale;
+
+        String[] lines = {
+            "Day " + orders.getDay() + "  (" + orders.getSecondsLeftInDay() + "s left)",
+            "Order: " + orders.getOrderAmount() + " x " + orders.getOrderItem().Id
+                + " @ " + orders.getOrderUnitPrice() + "g  ["
+                + player.Getbag().Count(orders.getOrderItem()) + "/" + orders.getOrderAmount() + "]",
+            "F sell held | R deliver | Z/X buy seed",
+            orders.getMessage()
+        };
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].isEmpty()) continue;
+            layout.setText(countFont, lines[i]);
+            countFont.draw(batch, layout, x, y - i * line);
+        }
     }
 
     private void drawDebugInfo(SpriteBatch batch, Player player) {

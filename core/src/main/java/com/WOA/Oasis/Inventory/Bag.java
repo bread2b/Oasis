@@ -93,6 +93,30 @@ public class Bag {
     return false;
 }
 
+/** 背包中某物品的总数量 */
+public int Count(Item item) {
+    int total = 0;
+    for (ItemStack s : slots) {
+        if (!s.Isempty() && s.Item == item) total += s.Amount;
+    }
+    return total;
+}
+
+/** 从背包移除指定数量（数量不足则返回 false 且不改动） */
+public boolean Remove(Item item, int amount) {
+    if (Count(item) < amount) return false;
+    int remain = amount;
+    for (ItemStack s : slots) {
+        if (remain <= 0) break;
+        if (!s.Isempty() && s.Item == item) {
+            int take = Math.min(s.Amount, remain);
+            s.Decrease(take);
+            remain -= take;
+        }
+    }
+    return true;
+}
+
 public void set(int index, ItemStack stack) {
     if (index < 0 || index >= TOTAL_SLOTS) return;
     slots[index] = stack;

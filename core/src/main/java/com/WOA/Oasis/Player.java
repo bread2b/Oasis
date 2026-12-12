@@ -9,6 +9,8 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 
 
+import com.badlogic.gdx.math.Rectangle;
+import com.WOA.Oasis.World.WorldManager;
 import com.WOA.Oasis.Inventory.Bag;
 import com.WOA.Oasis.Economy.Wallet;
 import com.WOA.Oasis.Economy.CurrencyType;
@@ -25,6 +27,8 @@ public class Player {
     private final int speed = 1;
 
     private float animTime = 0f;
+    private float remX = 0f, remY = 0f;   // 斜向归一化的小数位移累积
+    private final Rectangle footBox = new Rectangle();
 
     private enum Direction { UP, DOWN, LEFT, RIGHT }
     private Direction direction = Direction.DOWN;
@@ -77,19 +81,39 @@ public class Player {
     }
 
     // ⭐ 星露谷式 update：不使用 delta
-    public void update() {
-
-        boolean moving = false;
+    public void update(WorldManager world) {
 
         boolean up = Gdx.input.isKeyPressed(Input.Keys.W);
         boolean down = Gdx.input.isKeyPressed(Input.Keys.S);
         boolean left = Gdx.input.isKeyPressed(Input.Keys.A);
         boolean right = Gdx.input.isKeyPressed(Input.Keys.D);
 
-        if (up)    { y += speed; direction = Direction.UP;    moving = true; }
-        if (down)  { y -= speed; direction = Direction.DOWN;  moving = true; }
-        if (left)  { x -= speed; direction = Direction.LEFT;  moving = true; }
-        if (right) { x += speed; direction = Direction.RIGHT; moving = true; }
+        if (up)    direction = Direction.UP;
+        if (down)  direction = Direction.DOWN;
+        if (left)  direction = Direction.LEFT;
+        if (right) direction = Direction.RIGHT;
+
+        int dx = (right ? 1 : 0) - (left ? 1 : 0);
+        int dy = (up ? 1 : 0) - (down ? 1 : 0);
+        boolean moving = dx != 0 || dy != 0;
+
+        if (moving) {
+            // 斜向归一化：累积小数位移，整像素步进
+            float scale = (dx != 0 && dy != 0) ? 0.70710678f : 1f;
+            remX += dx * speed * scale;
+            remY += dy * speed * scale;
+
+            int stepX = (int) remX;   // 向 0 截断
+            int stepY = (int) remY;
+            remX -= stepX;
+            remY -= stepY;
+
+            moveAxis(world, stepX, 0);
+            moveAxis(world, 0, stepY);
+        } else {
+            remX = 0f;
+            remY = 0f;
+        }
 
         if (moving) {
             animTime += 1f / 60f;
@@ -102,6 +126,32 @@ public class Player {
             }
         } else {
             currentFrame = idleFrame;
+        }
+    }
+
+    // 逐像素移动，遇到地图边界或树干就停（按轴分开，可贴墙滑动）
+    private void moveAxis(WorldManager world, int stepX, int stepY) {
+        int sx = Integer.signum(stepX);
+        int sy = Integer.signum(stepY);
+        int n = Math.abs(stepX) + Math.abs(stepY);
+        for (int i = 0; i < n; i++) {
+            int nx = x + sx;
+            int ny = y + sy;
+            if (nx < 0 || ny < 0
+                    || nx + width > world.getMapWidthPx()
+                    || ny + height > world.getMapHeightPx()) {
+                return;
+            }
+            footBox.set(nx + Balance.PLAYER_BOX_OFFSET_X, ny,
+                    Balance.PLAYER_BOX_WIDTH, Balance.PLAYER_BOX_HEIGHT);
+            if (world.isBlocked(footBox)) {
+                // 若当前就已重叠（如树在脚下重新长出），允许走出来，避免卡死
+                footBox.set(x + Balance.PLAYER_BOX_OFFSET_X, y,
+                        Balance.PLAYER_BOX_WIDTH, Balance.PLAYER_BOX_HEIGHT);
+                if (!world.isBlocked(footBox)) return;
+            }
+            x = nx;
+            y = ny;
         }
     }
 

@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
 import com.WOA.Oasis.Ui.Hud;
+import com.WOA.Oasis.Economy.DailyOrders;
 import com.WOA.Oasis.World.WorldManager;
 import com.WOA.Oasis.Inventory.ItemRegistry;
 import com.WOA.Oasis.Inventory.Items.seed.CornSeed;
@@ -30,6 +31,7 @@ public class GameScreen implements Screen,  InputProcessor{
     private Player player;
     private WorldManager world;
     private Hud hud;
+    private final DailyOrders orders = new DailyOrders();
 
     private static final float FIXED_STEP = 1f / 60f;
     private float accumulator = 0f;
@@ -71,8 +73,9 @@ public class GameScreen implements Screen,  InputProcessor{
         // ========= 固定逻辑更新 =========
         accumulator += delta;
         while (accumulator >= FIXED_STEP) {
-            player.update();
+            player.update(world);
             world.update(FIXED_STEP, player);
+            orders.update(FIXED_STEP);
             updateCamera();
             accumulator -= FIXED_STEP;
         }
@@ -94,7 +97,7 @@ public class GameScreen implements Screen,  InputProcessor{
         player.render(game.batch);
         game.batch.end();
         
-        hud.render(game.batch, player);
+        hud.render(game.batch, player, orders);
     }
 
     private void handleInput() {
@@ -116,6 +119,12 @@ public class GameScreen implements Screen,  InputProcessor{
             world.handleInteract(player);
         }
         
+        // 经济：F 卖出手持物品整组 / R 交付每日订单 / Z 买小麦种子 / X 买玉米种子
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) orders.sellSelected(player);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) orders.deliver(player);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.Z)) orders.buySeed(player, ItemRegistry.WheatSeed);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.X)) orders.buySeed(player, ItemRegistry.CornSeed);
+
         // ✅ 鼠标左键点击：在鼠标指向 tile 种植
         // 鼠标左键：只有在背包没打开 & 没点到 UI 才允许种地
         if (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
