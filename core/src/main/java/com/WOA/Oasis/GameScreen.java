@@ -17,6 +17,11 @@ import com.WOA.Oasis.Ui.FloatingTexts;
 import com.WOA.Oasis.Economy.CurrencyType;
 import com.WOA.Oasis.Economy.DailyOrders;
 import com.WOA.Oasis.World.WorldManager;
+import com.WOA.Oasis.World.Drop.DropItem;
+import com.WOA.Oasis.World.Drop.WorldDropManager;
+import com.WOA.Oasis.Quest.QuestManager;
+import com.WOA.Oasis.Inventory.Item;
+import com.WOA.Oasis.Inventory.ItemStack;
 import com.WOA.Oasis.Inventory.ItemRegistry;
 import com.WOA.Oasis.Inventory.Items.seed.CornSeed;
 import com.WOA.Oasis.Inventory.Items.seed.SeedItem;
@@ -34,6 +39,9 @@ public class GameScreen implements Screen,  InputProcessor{
     private WorldManager world;
     private Hud hud;
     private final DailyOrders orders = new DailyOrders();
+    private final QuestManager quests = new QuestManager();
+    /** F10 新开局的确认倒计时：>0 时再按一次 F10 才真正删档 */
+    private float newGameConfirm = 0f;
 
     private static final float FIXED_STEP = 1f / 60f;
     private float accumulator = 0f;
@@ -57,16 +65,33 @@ public class GameScreen implements Screen,  InputProcessor{
         Gdx.input.setInputProcessor(this);
 
 
-        // 初始物品
-        player.Getbag().Additem(ItemRegistry.Axe, 1);
-        player.Getbag().Additem(ItemRegistry.Pick, 1);
-        player.Getbag().Additem(ItemRegistry.Wood, 20);
-        player.Getbag().Additem(ItemRegistry.CornSeed, 40);
-        player.Getbag().Additem(ItemRegistry.WheatSeed, 40);
+        // 地上掉落物是单例，重建 GameScreen（新开局）时必须清掉上一局的
+        WorldDropManager.getInstance().clear();
+
+        // 有存档自动读档；没有（或存档损坏）则新开局
+        boolean loaded = false;
+        if (SaveManager.exists()) {
+            loaded = SaveManager.load(player, world, orders, quests);
+            orders.showMessage(loaded
+                    ? "Save loaded - Day " + orders.getDay()
+                    : "Save damaged (backed up as save.json.bad) - new game");
+        }
+        if (!loaded) {
+            player.Getbag().clearAll();   // 读档中途失败时清掉可能残留的半截状态
+            // 初始物品
+            player.Getbag().Additem(ItemRegistry.Axe, 1);
+            player.Getbag().Additem(ItemRegistry.Pick, 1);
+            player.Getbag().Additem(ItemRegistry.Wood, 20);
+            player.Getbag().Additem(ItemRegistry.CornSeed, 40);
+            player.Getbag().Additem(ItemRegistry.WheatSeed, 40);
+            if (!SaveManager.exists()) orders.showMessage("New game started");
+        }
     }
 
     @Override
     public void render(float delta) {
+
+        if (newGameConfirm > 0f) newGameConfirm -= delta;
 
         // ========= 输入 =========
         updateMouseTile();
@@ -78,6 +103,7 @@ public class GameScreen implements Screen,  InputProcessor{
             player.update(world);
             world.update(FIXED_STEP, player);
             orders.update(FIXED_STEP);
+            quests.update(FIXED_STEP, player, orders);
             FloatingTexts.getInstance().update(FIXED_STEP);
             if (orders.isDayOver()) endDay(DayEnd.NATURAL);   // 夜晚结束 → 统一跨天入口
             updateCamera();
@@ -99,10 +125,11 @@ public class GameScreen implements Screen,  InputProcessor{
 
         world.render(game.batch);
         player.render(game.batch);
+        world.renderHints(game.batch, player, delta);
         FloatingTexts.getInstance().render(game.batch);
         game.batch.end();
-        
-        hud.render(game.batch, player, orders);
+
+        hud.render(game.batch, player, orders, quests);
     }
 
     private void handleInput() {
@@ -117,6 +144,8 @@ public class GameScreen implements Screen,  InputProcessor{
         // 交互：砍树（手持斧子）
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
             if (world.handleTreeInteraction(player)) {
+                player.playAction();
+                quests.onEvent(QuestManager.Event.CHOP, player, orders);
                 spendEnergy(Balance.ENERGY_COST_CHOP);
             }
         }
@@ -124,6 +153,8 @@ public class GameScreen implements Screen,  InputProcessor{
         // 采集（作物 / 果实）
         if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
             if (world.handleInteract(player)) {
+                player.playAction();
+                quests.onEvent(QuestManager.Event.HARVEST, player, orders);
                 spendEnergy(Balance.ENERGY_COST_HARVEST);
             }
         }
@@ -133,8 +164,34 @@ public class GameScreen implements Screen,  InputProcessor{
             if (world.tryWater(player)) {
                 FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
                         "Watered", FloatingTexts.GOOD);
+                player.playAction();
+                quests.onEvent(QuestManager.Event.WATER, player, orders);
                 spendEnergy(Balance.ENERGY_COST_WATER);
             }
+        }
+
+        // 背包：T 丢弃手持物（Shift+T 整组）/ O 整理（合并同类 + 按类别排序）
+        if (Gdx.input.isKeyJustPressed(Input.Keys.T)) {
+            dropSelected(Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT));
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.O)) {
+            player.Getbag().sort();
+            orders.showMessage("Bag sorted");
+        }
+
+        // 存档：F5 手动存档；F10 连按两次删档并新开局
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
+            orders.showMessage(SaveManager.save(player, world, orders, quests)
+                    ? "Game saved (Day " + orders.getDay() + ")" : "Save failed!");
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F10)) {
+            if (newGameConfirm > 0f) {
+                SaveManager.delete();
+                game.setScreen(new GameScreen(game));
+                return;
+            }
+            newGameConfirm = Balance.NEW_GAME_CONFIRM_SECONDS;
+            orders.showMessage("Press F10 again to DELETE the save and start over");
         }
 
         // 吃手持水果恢复体力：C
@@ -144,8 +201,12 @@ public class GameScreen implements Screen,  InputProcessor{
         if (Gdx.input.isKeyJustPressed(Input.Keys.N)) endDay(DayEnd.SLEEP);
 
         // 经济：F 卖出手持物品整组 / R 交付每日订单 / Z 买小麦种子 / X 买玉米种子
-        if (Gdx.input.isKeyJustPressed(Input.Keys.F)) orders.sellSelected(player);
-        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) orders.deliver(player);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F) && orders.sellSelected(player)) {
+            quests.onEvent(QuestManager.Event.SELL, player, orders);
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.R) && orders.deliver(player)) {
+            quests.onEvent(QuestManager.Event.SELL, player, orders);
+        }
         if (Gdx.input.isKeyJustPressed(Input.Keys.Z)) orders.buySeed(player, ItemRegistry.WheatSeed);
         if (Gdx.input.isKeyJustPressed(Input.Keys.X)) orders.buySeed(player, ItemRegistry.CornSeed);
 
@@ -156,6 +217,8 @@ public class GameScreen implements Screen,  InputProcessor{
             // UI 点击由 touchDown → hud.onMouseDown 处理，这里只负责挡住 UI 区域
             if (!hud.isMouseOnUI(Gdx.input.getX(), Gdx.input.getY())) {
                 if (world.tryPlantAtHover(player)) {
+                    player.playAction();
+                    quests.onEvent(QuestManager.Event.PLANT, player, orders);
                     spendEnergy(Balance.ENERGY_COST_PLANT);
                 }
             }
@@ -210,13 +273,34 @@ public class GameScreen implements Screen,  InputProcessor{
         if (player.getStamina().isEmpty()) endDay(DayEnd.PASSOUT);
     }
 
+    /** 丢弃手持物品到玩家面前的地上（复用 WorldDropManager）；whole=true 丢整组，否则丢 1 个 */
+    private void dropSelected(boolean whole) {
+        ItemStack s = player.Getbag().getSelected();
+        if (s == null || s.Isempty()) {
+            orders.showMessage("Nothing to drop");
+            return;
+        }
+        Item item = s.Item;
+        int n = whole ? s.Amount : 1;
+        s.Decrease(n);
+
+        float x = player.getCenterX() + player.getFacingDx() * Balance.DROP_THROW_DISTANCE - DropItem.SIZE / 2f;
+        float y = player.getCenterY() + player.getFacingDy() * Balance.DROP_THROW_DISTANCE - DropItem.SIZE / 2f;
+        DropItem drop = new DropItem(x, y, item, n);
+        drop.delayPickup(Balance.DROP_PICKUP_DELAY);   // 先给玩家走开的时间，否则会立刻被吸回来
+        WorldDropManager.getInstance().Spawn(drop);
+
+        FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
+                "Dropped " + n + " " + ItemRegistry.displayName(item), FloatingTexts.COST);
+    }
+
     /** 吃手持水果恢复体力（Balance.fruitEnergy） */
     private void eatSelected() {
         var stack = player.Getbag().getSelected();
         if (stack == null || stack.Isempty()) return;
         int gain = Balance.fruitEnergy(stack.Item);
         if (gain <= 0) {
-            orders.showMessage("Can't eat " + stack.Item.Id);
+            orders.showMessage("Can't eat " + ItemRegistry.displayName(stack.Item));
             return;
         }
         if (player.getStamina().getCurrent() >= player.getStamina().getMax()) {
@@ -251,7 +335,10 @@ public class GameScreen implements Screen,  InputProcessor{
             default -> { ratio = Balance.ENERGY_NEW_DAY_RATIO; msg = "Day " + orders.getDay() + " - new order, prices changed"; }
         }
         player.getStamina().setCurrent(Math.round(player.getStamina().getMax() * ratio));
-        orders.showMessage(msg);
+
+        // 每天结束自动存档（放在所有跨天结算之后，存的是新一天的开局状态）
+        boolean saved = SaveManager.save(player, world, orders, quests);
+        orders.showMessage(msg + (saved ? " [autosaved]" : " [autosave FAILED]"));
     }
 
     private void updateCamera() {

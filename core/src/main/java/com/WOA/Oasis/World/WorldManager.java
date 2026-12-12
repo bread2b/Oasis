@@ -9,6 +9,7 @@ import com.badlogic.gdx.maps.tiled.renderers.OrthogonalTiledMapRenderer;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
+import com.WOA.Oasis.Balance;
 import com.WOA.Oasis.Player;
 import com.WOA.Oasis.Inventory.Item;
 import com.WOA.Oasis.Inventory.Items.tool.Axeitem;
@@ -170,6 +171,65 @@ private com.badlogic.gdx.graphics.Texture soilTex;
 
     public void setPlantPreviewVisible(boolean visible) {
         this.allowPlantPreview = visible;
+    }
+
+    // ===== 存档用 =====
+    public Array<TreeBase> getTrees() { return trees; }
+    public CropManager getCropManager() { return cropManager; }
+
+    // ===== 交互提示 =====
+    private final com.badlogic.gdx.graphics.g2d.BitmapFont hintFont = new com.badlogic.gdx.graphics.g2d.BitmapFont();
+    private final com.badlogic.gdx.graphics.g2d.GlyphLayout hintLayout = new com.badlogic.gdx.graphics.g2d.GlyphLayout();
+    private float hintClock = 0f;
+    { hintFont.getData().setScale(0.5f); hintFont.setUseIntegerPositions(false); }
+
+    /**
+     * 靠近可交互的作物 / 树时：作物地块高亮 + 头顶按键提示文字。
+     * 作物优先于树（和 E 键的交互优先级一致）。在世界 batch 内、玩家之后调用。
+     */
+    public void renderHints(SpriteBatch batch, Player player, float delta) {
+        hintClock += delta;
+        float px = player.getCenterX(), py = player.getCenterY();
+
+        // 1) 最近的「可收获 / 需浇水」作物
+        Crop best = null;
+        float bestD2 = Balance.CROP_INTERACT_RADIUS * Balance.CROP_INTERACT_RADIUS;
+        for (Crop c : cropManager.getCrops()) {
+            if (!c.isMature() && c.isWatered()) continue;   // 无事可做
+            float dx = px - (c.getX() + 8f), dy = py - (c.getY() + 8f);
+            float d2 = dx * dx + dy * dy;
+            if (d2 <= bestD2) { bestD2 = d2; best = c; }
+        }
+        if (best != null) {
+            float pulse = 0.18f + 0.12f * (0.5f + 0.5f * com.badlogic.gdx.math.MathUtils.sin(hintClock * 6f));
+            batch.setColor(1f, 1f, 0.6f, pulse);
+            batch.draw(soilTex, best.getX(), best.getY(), 16, 16);
+            batch.setColor(1f, 1f, 1f, 1f);
+            drawHint(batch, best.isMature() ? "[E] Harvest" : "[Q] Water", best.getX() + 8f, best.getY() + 36f);
+            return;
+        }
+
+        // 2) 附近的树
+        Item held = player.Getbag().getSelectedItem();
+        for (int i = trees.size - 1; i >= 0; i--) {
+            TreeBase t = trees.get(i);
+            if (!t.isNear(px, py)) continue;
+            String hint = t.getHint(held);
+            if (hint != null) {
+                drawHint(batch, hint, t.getHintX(), t.getHintY());
+                return;
+            }
+        }
+    }
+
+    private void drawHint(SpriteBatch batch, String text, float cx, float y) {
+        hintLayout.setText(hintFont, text);
+        float x = cx - hintLayout.width / 2f;
+        hintFont.setColor(0f, 0f, 0f, 0.8f);
+        hintFont.draw(batch, text, x + 1f, y - 1f);
+        hintFont.setColor(1f, 1f, 0.7f, 1f);
+        hintFont.draw(batch, text, x, y);
+        hintFont.setColor(1f, 1f, 1f, 1f);
     }
 
     /** @return 是否真的砍了一下树（用于扣体力） */

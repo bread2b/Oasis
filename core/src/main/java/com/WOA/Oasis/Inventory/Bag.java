@@ -117,6 +117,32 @@ public boolean Remove(Item item, int amount) {
     return true;
 }
 
+/** 清空全部格子（读档用，不动选中格） */
+public void clearAll() {
+    for (ItemStack s : slots) s.Clear();
+}
+
+/**
+ * 整理背包：合并同类物品（填满到 Maxstack，余量单独成组），
+ * 再按 ItemRegistry.ALL 的顺序（工具 → 种子 → 作物/水果 → 材料）从第 0 格连续排列。
+ * 整个背包（含快捷栏 8 格）都会整理；选中的快捷栏下标不变。
+ */
+public void sort() {
+    int[] counts = new int[ItemRegistry.ALL.length];
+    java.util.List<ItemStack> unknown = new java.util.ArrayList<>();
+    for (ItemStack s : slots) {
+        if (s.Isempty()) continue;
+        int idx = ItemRegistry.indexOf(s.Item);
+        if (idx >= 0) counts[idx] += s.Amount;
+        else unknown.add(new ItemStack(s.Item, s.Amount));   // 表外物品不丢，排在最后
+    }
+    clearAll();
+    for (int i = 0; i < counts.length; i++) {
+        if (counts[i] > 0) Additem(ItemRegistry.ALL[i], counts[i]);
+    }
+    for (ItemStack u : unknown) Additem(u.Item, u.Amount);
+}
+
 public void set(int index, ItemStack stack) {
     if (index < 0 || index >= TOTAL_SLOTS) return;
     slots[index] = stack;

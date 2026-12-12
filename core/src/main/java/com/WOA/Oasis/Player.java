@@ -86,6 +86,8 @@ public class Player {
     // ⭐ 星露谷式 update：不使用 delta
     public void update(WorldManager world) {
 
+        if (actionTimer > 0f) actionTimer = Math.max(0f, actionTimer - 1f / 60f);
+
         boolean up = Gdx.input.isKeyPressed(Input.Keys.W);
         boolean down = Gdx.input.isKeyPressed(Input.Keys.S);
         boolean left = Gdx.input.isKeyPressed(Input.Keys.A);
@@ -159,7 +161,37 @@ public class Player {
     }
 
     public void render(SpriteBatch batch) {
-        batch.draw(currentFrame, x, y, width, height);
+        float ox = 0f, oy = 0f;
+        if (actionTimer > 0f) {
+            // 工具动作反馈：朝面向方向前冲再回位（半个正弦），复用现有贴图
+            float p = 1f - actionTimer / Balance.ACTION_ANIM_SECONDS;
+            float d = com.badlogic.gdx.math.MathUtils.sin(p * com.badlogic.gdx.math.MathUtils.PI) * Balance.ACTION_LUNGE_PX;
+            ox = Math.round(getFacingDx() * d);
+            oy = Math.round(getFacingDy() * d);
+        }
+        batch.draw(currentFrame, x + ox, y + oy, width, height);
+    }
+
+    // ===== 工具动作反馈（砍树 / 种地 / 浇水 / 收获）=====
+    private float actionTimer = 0f;
+
+    /** 触发一次挥动 / 前冲动画 */
+    public void playAction() {
+        actionTimer = Balance.ACTION_ANIM_SECONDS;
+    }
+
+    public int getFacingDx() {
+        return direction == Direction.LEFT ? -1 : direction == Direction.RIGHT ? 1 : 0;
+    }
+
+    public int getFacingDy() {
+        return direction == Direction.DOWN ? -1 : direction == Direction.UP ? 1 : 0;
+    }
+
+    /** 读档用：直接设置位置（限制在非负范围内） */
+    public void setPosition(int x, int y) {
+        this.x = Math.max(0, x);
+        this.y = Math.max(0, y);
     }
 
     // ===== Getter =====

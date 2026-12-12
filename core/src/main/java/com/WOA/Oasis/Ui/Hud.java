@@ -14,7 +14,10 @@ import com.WOA.Oasis.Player;
 import com.WOA.Oasis.Economy.CurrencyType;
 import com.WOA.Oasis.Economy.DailyOrders;
 import com.WOA.Oasis.Inventory.Bag;
+import com.WOA.Oasis.Inventory.ItemRegistry;
 import com.WOA.Oasis.Inventory.ItemStack;
+import com.WOA.Oasis.Quest.QuestManager;
+import com.badlogic.gdx.Gdx;
 
 public class Hud {
 
@@ -114,7 +117,7 @@ public class Hud {
     // =====================================================
     // Render
     // =====================================================
-    public void render(SpriteBatch batch, Player player, DailyOrders orders) {
+    public void render(SpriteBatch batch, Player player, DailyOrders orders, QuestManager quests) {
 
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
@@ -139,6 +142,8 @@ public class Hud {
         drawEnergyBar(batch, player);
         drawDebugInfo(batch, player);
         drawOrders(batch, player, orders);
+        drawQuests(batch, player, quests);
+        drawItemInfo(batch, player, orders);
 
 
         if (isDragging && draggingStack != null && draggingStack.Item != null) {
@@ -308,6 +313,98 @@ public class Hud {
         countFont.draw(batch, layout, textX, textY);
     }
 
+    /** 左上角（体力条下方）：新手任务 + 长期目标 */
+    private void drawQuests(SpriteBatch batch, Player player, QuestManager quests) {
+        if (quests == null) return;
+        float x = snap(10f * UI_SCALE);
+        float y = snap(screenHeight - 50f * UI_SCALE);
+        float line = 12f * UI_SCALE;
+
+        String tut = quests.tutorialText();
+        if (tut != null) {
+            countFont.setColor(1f, 0.92f, 0.45f, 1f);
+            layout.setText(countFont, tut);
+            countFont.draw(batch, layout, x, y);
+            y -= line;
+        }
+        countFont.setColor(0.6f, 0.9f, 1f, 1f);
+        layout.setText(countFont, quests.goalText(player));
+        countFont.draw(batch, layout, x, y);
+        countFont.setColor(Color.WHITE);
+    }
+
+    /**
+     * 物品说明：鼠标悬停在背包 / 快捷栏格子上时显示该物品（跟随鼠标）；
+     * 否则显示当前选中物品（固定在快捷栏上方）。内容：名称、用途、当天售价。
+     */
+    private void drawItemInfo(SpriteBatch batch, Player player, DailyOrders orders) {
+        Bag bag = player.Getbag();
+        float mx = Gdx.input.getX();
+        float my = screenHeight - Gdx.input.getY();
+
+        ItemStack stack = null;
+        boolean hover = false;
+        if (!isDragging) {
+            int slot = getBagSlotAt(mx, my);
+            if (slot == -1) slot = getToolbarSlotAt(mx, my);
+            if (slot != -1) {
+                ItemStack s = bag.get(slot);
+                if (s != null && !s.Isempty()) { stack = s; hover = true; }
+            }
+        }
+        if (stack == null) {
+            stack = bag.getSelected();
+            if (stack == null || stack.Isempty()) return;
+        }
+
+        Item it = stack.Item;
+        java.util.List<String> lines = new java.util.ArrayList<>();
+        lines.add(ItemRegistry.displayName(it) + (stack.Amount > 1 ? "  x" + stack.Amount : ""));
+        String desc = ItemRegistry.description(it);
+        if (!desc.isEmpty()) lines.add(desc);
+        int eat = Balance.fruitEnergy(it);
+        if (eat > 0) lines.add("Eat [C]: +" + eat + " energy");
+        int now = orders.getMarket().sellPrice(it);
+        if (now > 0) {
+            int base = Balance.sellPrice(it);
+            lines.add("Sells for " + now + "g today (base " + base + "g)"
+                + (stack.Amount > 1 ? ", stack = " + (now * stack.Amount) + "g" : ""));
+        } else {
+            lines.add("Cannot be sold");
+        }
+        int buy = Balance.buyPrice(it);
+        if (buy > 0) lines.add("Buy price: " + buy + "g [Z/X]");
+
+        float pad = 6f;
+        float lineH = countFont.getLineHeight();
+        float w = 0f;
+        for (String s : lines) {
+            layout.setText(countFont, s);
+            w = Math.max(w, layout.width);
+        }
+        w += pad * 2f;
+        float h = lines.size() * lineH + pad * 2f;
+
+        float left, top;
+        if (hover) {
+            left = Math.min(mx + 16f, screenWidth - w - 4f);
+            top = Math.max(my - 16f, h + 4f);
+        } else {
+            left = snap((screenWidth - w) / 2f);
+            top = snap(8f + toolbarTex.getHeight() * UI_SCALE + 8f + h);
+        }
+
+        batch.setColor(0f, 0f, 0f, 0.75f);
+        batch.draw(pixel, left, top - h, w, h);
+        batch.setColor(Color.WHITE);
+        for (int i = 0; i < lines.size(); i++) {
+            countFont.setColor(i == 0 ? Color.YELLOW : Color.WHITE);
+            layout.setText(countFont, lines.get(i));
+            countFont.draw(batch, layout, left + pad, top - pad - i * lineH);
+        }
+        countFont.setColor(Color.WHITE);
+    }
+
     /** 右上角（金币下方）：天数、订单、提示消息 */
     private void drawOrders(SpriteBatch batch, Player player, DailyOrders orders) {
         if (orders == null) return;
@@ -320,10 +417,11 @@ public class Hud {
         String[] lines = {
             "Day " + orders.getDay() + " " + phaseName(orders.getDayProgress())
                 + "  (" + orders.getSecondsLeftInDay() + "s left)",
-            "Order: " + orders.getOrderAmount() + " x " + orders.getOrderItem().Id
+            "Order: " + orders.getOrderAmount() + " x " + ItemRegistry.displayName(orders.getOrderItem())
                 + " @ " + orders.getOrderUnitPrice() + "g  ["
                 + player.Getbag().Count(orders.getOrderItem()) + "/" + orders.getOrderAmount() + "]",
             "F sell | R deliver | Z/X buy seed | Q water | C eat | N sleep",
+            "T drop (Shift=stack) | O sort bag | F5 save | F10 x2 new game",
             orders.getMessage()
         };
         for (int i = 0; i < lines.length; i++) {
@@ -341,7 +439,7 @@ public class Hud {
             int now = orders.getMarket().sellPrice(item);
             int trend = orders.getMarket().trend(item);
             int pct = Math.round((now - base) * 100f / base);
-            String t = item.Id + " " + now + "g (" + (pct >= 0 ? "+" : "") + pct + "%) "
+            String t = ItemRegistry.displayName(item) + " " + now + "g (" + (pct >= 0 ? "+" : "") + pct + "%) "
                 + (trend > 0 ? "^" : trend < 0 ? "v" : "-");
             countFont.setColor(trend > 0 ? Color.GREEN : trend < 0 ? Color.SALMON : Color.WHITE);
             layout.setText(countFont, t);

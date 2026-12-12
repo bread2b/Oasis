@@ -6,6 +6,7 @@ import com.WOA.Oasis.Balance;
 import com.WOA.Oasis.Player;
 import com.WOA.Oasis.Inventory.Bag;
 import com.WOA.Oasis.Inventory.Item;
+import com.WOA.Oasis.Inventory.ItemRegistry;
 import com.WOA.Oasis.Inventory.ItemStack;
 import com.WOA.Oasis.Ui.FloatingTexts;
 
@@ -52,17 +53,30 @@ public class DailyOrders {
         orderUnitPrice = market.sellPrice(orderItem) * Balance.ORDER_PRICE_MULTIPLIER;   // 基于当天价
     }
 
-    /** 卖掉当前选中格的整组物品（避免误卖订单所需物品） */
-    public void sellSelected(Player player) {
+    /** 读档：还原天数、当天进度、订单（价格倍数由调用方通过 getMarket() 另行还原） */
+    public void restore(int day, float dayTimer, Item orderItem, int orderAmount, int orderUnitPrice) {
+        this.day = Math.max(1, day);
+        this.dayTimer = Math.max(0f, Math.min(dayTimer, Balance.DAY_LENGTH_SECONDS - 0.01f));
+        if (orderItem == null || orderAmount <= 0) {
+            newOrder();   // 订单数据缺失/损坏：按当天价重新生成
+        } else {
+            this.orderItem = orderItem;
+            this.orderAmount = orderAmount;
+            this.orderUnitPrice = orderUnitPrice;
+        }
+    }
+
+    /** 卖掉当前选中格的整组物品（避免误卖订单所需物品）。@return 是否真的卖出 */
+    public boolean sellSelected(Player player) {
         ItemStack s = player.Getbag().getSelected();
         if (s == null || s.Isempty()) {
             showMessage("Nothing selected to sell");
-            return;
+            return false;
         }
         int price = market.sellPrice(s.Item);
         if (price <= 0) {
-            showMessage(s.Item.Id + " cannot be sold");
-            return;
+            showMessage(ItemRegistry.displayName(s.Item) + " cannot be sold");
+            return false;
         }
         int total = price * s.Amount;
         s.Clear();
@@ -70,6 +84,7 @@ public class DailyOrders {
         showMessage("Sold for " + total + " gold");
         FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
                 "+" + total + "g", FloatingTexts.GOLD);
+        return true;
     }
 
     /** 用金币买 1 个种子 */
@@ -86,17 +101,17 @@ public class DailyOrders {
             return;
         }
         bag.Additem(seed, 1);
-        showMessage("Bought " + seed.Id + " -" + price + " gold");
+        showMessage("Bought " + ItemRegistry.displayName(seed) + " -" + price + " gold");
         FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
                 "-" + price + "g", FloatingTexts.COST);
     }
 
-    /** 交付当前订单 */
-    public void deliver(Player player) {
+    /** 交付当前订单。@return 是否交付成功 */
+    public boolean deliver(Player player) {
         Bag bag = player.Getbag();
         if (!bag.Remove(orderItem, orderAmount)) {
-            showMessage("Order not complete: need " + orderAmount + " " + orderItem.Id);
-            return;
+            showMessage("Order not complete: need " + orderAmount + " " + ItemRegistry.displayName(orderItem));
+            return false;
         }
         int reward = orderAmount * orderUnitPrice;
         player.Getwallet().add(CurrencyType.GOLD, reward);
@@ -104,6 +119,7 @@ public class DailyOrders {
         FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
                 "+" + reward + "g", FloatingTexts.GOLD);
         newOrder();
+        return true;
     }
 
     public void showMessage(String msg) {
@@ -117,6 +133,8 @@ public class DailyOrders {
         return Math.min(1f, dayTimer / Balance.DAY_LENGTH_SECONDS);
     }
     public int getDay() { return day; }
+    /** 当天已过去的秒数（存档用） */
+    public float getDayTimer() { return dayTimer; }
     public int getSecondsLeftInDay() {
         return Math.max(0, (int) Math.ceil(Balance.DAY_LENGTH_SECONDS - dayTimer));
     }

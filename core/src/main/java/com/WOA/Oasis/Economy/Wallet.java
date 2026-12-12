@@ -18,10 +18,17 @@ public class Wallet {
         return money.get(type);
     }
 
+    // 累计获得的金币（只增不减，花钱不影响；长期目标用）
+    private int totalEarnedGold = 0;
+
+    public int getTotalEarnedGold() { return totalEarnedGold; }
+    public void setTotalEarnedGold(int v) { totalEarnedGold = Math.max(0, v); }
+
     // 增加金额
     public void add(CurrencyType type, int amount) {
         if (amount <= 0) return;
         money.put(type, money.get(type) + amount);
+        if (type == CurrencyType.GOLD) totalEarnedGold += amount;
     }
 
     // 扣钱（可失败）

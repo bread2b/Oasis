@@ -70,6 +70,37 @@ public final class Balance {
     /** 晕倒损失的金币比例 */
     public static final float PASSOUT_GOLD_PENALTY = 0.1f;
 
+    // ===== 背包 / 丢弃 =====
+    /** 「背包已满」飘字的最短间隔（秒），避免站在掉落物旁边刷屏 */
+    public static final float BAG_FULL_WARN_COOLDOWN = 1.5f;
+    /** 主动丢弃的物品落在玩家面前多少像素 */
+    public static final float DROP_THROW_DISTANCE = 24f;
+    /** 主动丢弃的物品多少秒内不能被拾取（让玩家有时间走开） */
+    public static final float DROP_PICKUP_DELAY = 2f;
+
+    // ===== 动作反馈 =====
+    /** 玩家挥动 / 前冲动画时长与幅度 */
+    public static final float ACTION_ANIM_SECONDS = 0.18f;
+    public static final float ACTION_LUNGE_PX = 4f;
+    /** 树被砍 / 摘果时的抖动 */
+    public static final float TREE_SHAKE_SECONDS = 0.25f;
+    public static final float TREE_SHAKE_PX = 2f;
+
+    // ===== 存档 =====
+    /** 新开局需在该秒数内再按一次确认键 */
+    public static final float NEW_GAME_CONFIRM_SECONDS = 3f;
+
+    // ===== 新手任务链（砍树 → 种地 → 浇水 → 收获或卖货）=====
+    /** 「砍一棵树」需要的砍击次数（= TreeBase 成树 hp 3） */
+    public static final int TUTORIAL_CHOP_HITS = 3;
+    /** 每步完成奖励的金币；数组长度 = 任务步数（需与 QuestManager.TUTORIAL_TEXT 等长） */
+    public static final int[] TUTORIAL_REWARDS = { 10, 10, 10, 25 };
+    /** 全部完成后「任务完成」横幅显示秒数，之后消失 */
+    public static final float TUTORIAL_DONE_BANNER_SECONDS = 6f;
+
+    // ===== 长期目标（累计赚到的金币，达成后换下一个）=====
+    public static final int[] LONG_GOALS = { 100, 500, 2000 };
+
     /** 吃水果恢复的体力；0 = 不能吃 */
     public static int fruitEnergy(Item item) {
         if (item == ItemRegistry.Banana) return 10;

@@ -86,7 +86,45 @@ public abstract class TreeBase {
         return false;
     }
 
+    // ===== 抖动反馈（砍 / 摘时贴图左右晃，复用原贴图，无新美术）=====
+    private float shakeTimer = 0f;
+
+    public void shake() {
+        shakeTimer = Balance.TREE_SHAKE_SECONDS;
+    }
+
+    // ===== 存档用 =====
+    public State getState() { return state; }
+    public int getHp() { return hp; }
+    public float getRegrowTimer() { return regrowTimer; }
+
+    /** 读档还原（计时器与 hp 一并还原；hp 至少 1） */
+    public void restore(State state, int hp, float regrowTimer) {
+        this.state = state;
+        this.hp = Math.max(1, hp);
+        this.regrowTimer = Math.max(0f, regrowTimer);
+        this.shakeTimer = 0f;
+    }
+
+    // ===== 交互提示（靠近时显示在树上方）=====
+    /** 当前手持物下能做什么；无事可做返回 null */
+    public String getHint(Item held) {
+        if (state == State.CLEARED) return null;
+        StringBuilder sb = new StringBuilder();
+        if (canHarvest()) sb.append("[E] Harvest");
+        if (held instanceof Axeitem && canChop()) {
+            if (sb.length() > 0) sb.append("  ");
+            sb.append("[Space] Chop");
+        }
+        if (held instanceof Pickitem && state == State.STUMP) sb.append("[Space] Clear stump");
+        return sb.length() == 0 ? null : sb.toString();
+    }
+
+    public float getHintX() { return x + getAdultTex().getWidth() / 2f; }
+    public float getHintY() { return y + getAdultTex().getHeight() + 8f; }
+
     public void update(float delta) {
+        if (shakeTimer > 0f) shakeTimer = Math.max(0f, shakeTimer - delta);
         if (state == State.HARVESTED) {
             regrowTimer += delta;
             if (regrowTimer >= Balance.FRUIT_REGROW_SECONDS) {
@@ -120,7 +158,12 @@ public abstract class TreeBase {
             case STUMP, CLEARED -> getStumpTex();
         };
 
-        batch.draw(tex, x, y);
+        float offsetX = 0f;
+        if (shakeTimer > 0f) {
+            float k = shakeTimer / Balance.TREE_SHAKE_SECONDS;   // 1 → 0 衰减
+            offsetX = Math.round(MathUtils.sin(shakeTimer * 70f) * Balance.TREE_SHAKE_PX * k);
+        }
+        batch.draw(tex, x + offsetX, y);
     }
 
     // ⭐ 采摘
@@ -128,6 +171,7 @@ public abstract class TreeBase {
         if (state != State.ADULT) return;
 
         spawnDrops(DropType.HARVEST);
+        shake();
         state = State.HARVESTED;
         System.out.println(getHarvestMessage());
     }
@@ -137,6 +181,7 @@ public abstract class TreeBase {
         if (state == State.STUMP || state == State.SAPLING) return;
 
         hp--;
+        shake();
         System.out.println(getChopMessage() + " HP 剩余：" + hp);
 
         if (hp <= 0) {

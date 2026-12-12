@@ -2,7 +2,9 @@ package com.WOA.Oasis.World.Drop;
 
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
+import com.WOA.Oasis.Balance;
 import com.WOA.Oasis.Player;
+import com.WOA.Oasis.Inventory.ItemRegistry;
 import com.WOA.Oasis.Ui.FloatingTexts;
 
 /**
@@ -25,8 +27,18 @@ public class WorldDropManager {
         drops.add(drop);
     }
 
+    /** 清空地上所有掉落物（新开局 / 读档时用，单例不随 GameScreen 重建） */
+    public void clear() {
+        drops.clear();
+        fullWarnCooldown = 0f;
+    }
+
+    private float fullWarnCooldown = 0f;
+
     // ⭐ 每帧更新（靠近拾取 + 掉落保护）
     public void Update(Player player, float delta) {
+
+    if (fullWarnCooldown > 0f) fullWarnCooldown -= delta;
 
     float pickupRadius = player.getPickupRadius();
     float pickupRadius2 = pickupRadius * pickupRadius;
@@ -43,7 +55,7 @@ public class WorldDropManager {
 
     // 生存时间
     drop.Update(delta);
-    if (drop.AliveTime < 0.3f) continue;
+    if (drop.AliveTime < DropItem.PICKUP_GRACE) continue;
 
     float dropCx = drop.Position.x + DropItem.SIZE / 2f;
     float dropCy = drop.Position.y + DropItem.SIZE / 2f;
@@ -58,6 +70,13 @@ public class WorldDropManager {
         canPickup = true;
     } else {
         canPickup = player.Getbag().CanAdd(drop.Item, drop.Amount);
+    }
+
+    // 背包放不下：靠近时给出明确提示（冷却限频，避免刷屏）
+    if (!canPickup && dist2 <= pickupRadius2 && fullWarnCooldown <= 0f) {
+        fullWarnCooldown = Balance.BAG_FULL_WARN_COOLDOWN;
+        FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
+                "Bag full! Can't pick up " + ItemRegistry.displayName(drop.Item), FloatingTexts.COST);
     }
 
     if (canPickup && dist2 <= ATTRACT_RADIUS2) {
@@ -87,7 +106,7 @@ public class WorldDropManager {
         int added = player.Getbag().Additem(drop.Item, drop.Amount);
         if (added > 0) {
             FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
-                    "+" + added + " " + drop.Item.Id, FloatingTexts.ITEM);
+                    "+" + added + " " + ItemRegistry.displayName(drop.Item), FloatingTexts.ITEM);
         }
         drop.Amount -= added;
         if (drop.Amount <= 0) {

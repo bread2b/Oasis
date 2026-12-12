@@ -37,6 +37,12 @@ public class Market {
         return Math.max(1, Math.round(base * (m == null ? 1f : m)));
     }
 
+    /** 当天倍数表（存档用） */
+    public Map<Item, Float> getMultipliers() { return multipliers; }
+
+    /** 读档还原某物品的当天倍数 */
+    public void setMultiplier(Item item, float m) { multipliers.put(item, m); }
+
     /** 当天价相对基础价：1 = 涨，-1 = 跌，0 = 持平 */
     public int trend(Item item) {
         return Integer.signum(sellPrice(item) - Balance.sellPrice(item));

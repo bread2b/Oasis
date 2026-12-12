@@ -19,6 +19,9 @@ public class DropItem {
     public static final float WORLD_SCALE = 0.6f;
     public static final float SIZE = BASE_SIZE * WORLD_SCALE;
 
+    /** 生成后多少秒内不会被拾取 */
+    public static final float PICKUP_GRACE = 0.3f;
+
     // ⭐ 吸附相关
     public float AliveTime = 0f;
     public boolean IsAttracting = false;
@@ -27,6 +30,11 @@ public class DropItem {
         Position = new Vector2(x, y);
         Item = item;
         Amount = amount;
+    }
+
+    /** 额外延迟拾取 seconds 秒（玩家主动丢弃时用，避免立刻又被吸回来） */
+    public void delayPickup(float seconds) {
+        AliveTime = PICKUP_GRACE - seconds;
     }
 
     public void Update(float delta) {

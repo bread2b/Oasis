@@ -80,6 +80,16 @@ public abstract class Crop {
         return type;
     }
 
+    public int getStage() { return stage; }
+    public float getTimer() { return timer; }
+
+    /** 读档还原生长状态（阶段会被限制在合法范围内） */
+    public void restoreState(int stage, float timer, boolean watered) {
+        this.stage = Math.max(0, Math.min(stage, type.stages - 1));
+        this.timer = Math.max(0f, timer);
+        this.watered = watered;
+    }
+
     // 子类实现
     public abstract void render(SpriteBatch batch);
     public abstract void harvest();
