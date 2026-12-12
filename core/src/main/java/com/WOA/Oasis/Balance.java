@@ -40,6 +40,44 @@ public final class Balance {
     /** 订单单价 = 基础售价 * 该倍数 */
     public static final int ORDER_PRICE_MULTIPLIER = 2;
 
+    // ===== 昼夜（占一天进度 0~1 的分界点；0 = 清晨开始）=====
+    public static final float DAWN_END = 0.12f;   // 清晨 [0, DAWN_END)
+    public static final float DAY_END = 0.60f;    // 白天 [DAWN_END, DAY_END)
+    public static final float DUSK_END = 0.78f;   // 黄昏 [DAY_END, DUSK_END)，之后是夜晚直到一天结束
+
+    // ===== 浇水 / 种子 =====
+    /** 作物收获时掉落对应种子的概率 */
+    public static final float SEED_DROP_CHANCE = 0.6f;
+    /** 掉种子时数量在 1~该值 之间 */
+    public static final int SEED_DROP_MAX = 2;
+
+    // ===== 价格波动 =====
+    /** 每天出售价相对基础价的最大浮动比例（0.3 = ±30%） */
+    public static final float PRICE_FLUCTUATION = 0.3f;
+
+    // ===== 体力 =====
+    public static final int ENERGY_MAX = 50;
+    public static final int ENERGY_COST_CHOP = 4;
+    public static final int ENERGY_COST_PLANT = 1;
+    public static final int ENERGY_COST_WATER = 1;
+    public static final int ENERGY_COST_HARVEST = 1;   // 收作物 / 摘果
+    /** 自然跨天（夜晚结束）后恢复到最大体力的比例 */
+    public static final float ENERGY_NEW_DAY_RATIO = 0.8f;
+    /** 主动睡觉（N）后恢复比例 */
+    public static final float ENERGY_SLEEP_RATIO = 1.0f;
+    /** 体力耗尽晕倒后第二天的体力比例 */
+    public static final float ENERGY_PASSOUT_RATIO = 0.5f;
+    /** 晕倒损失的金币比例 */
+    public static final float PASSOUT_GOLD_PENALTY = 0.1f;
+
+    /** 吃水果恢复的体力；0 = 不能吃 */
+    public static int fruitEnergy(Item item) {
+        if (item == ItemRegistry.Banana) return 10;
+        if (item == ItemRegistry.Mango) return 15;
+        if (item == ItemRegistry.Coconut) return 20;
+        return 0;
+    }
+
     // ===== 价格表（出售单价）=====
     private static final Map<Item, Integer> SELL_PRICES = new HashMap<>();
     static {
@@ -64,11 +102,17 @@ public final class Balance {
         return p == null ? 0 : p;
     }
 
-    /** 出售单价；0 = 不可出售 */
+    /** 基础出售单价（不含每日波动，见 Market）；0 = 不可出售 */
     public static int sellPrice(Item item) {
         Integer p = SELL_PRICES.get(item);
         return p == null ? 0 : p;
     }
+
+    /** HUD 价格板显示的物品 */
+    public static final Item[] PRICE_BOARD_ITEMS = {
+        ItemRegistry.Wheat, ItemRegistry.Corn, ItemRegistry.Banana,
+        ItemRegistry.Mango, ItemRegistry.Coconut, ItemRegistry.Wood
+    };
 
     /** 可作为订单目标的物品（农作物 / 水果） */
     public static final Item[] ORDER_ITEMS = {

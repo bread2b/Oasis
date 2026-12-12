@@ -13,6 +13,8 @@ import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
 import com.WOA.Oasis.Ui.Hud;
+import com.WOA.Oasis.Ui.FloatingTexts;
+import com.WOA.Oasis.Economy.CurrencyType;
 import com.WOA.Oasis.Economy.DailyOrders;
 import com.WOA.Oasis.World.WorldManager;
 import com.WOA.Oasis.Inventory.ItemRegistry;
@@ -76,6 +78,8 @@ public class GameScreen implements Screen,  InputProcessor{
             player.update(world);
             world.update(FIXED_STEP, player);
             orders.update(FIXED_STEP);
+            FloatingTexts.getInstance().update(FIXED_STEP);
+            if (orders.isDayOver()) endDay(DayEnd.NATURAL);   // 夜晚结束 → 统一跨天入口
             updateCamera();
             accumulator -= FIXED_STEP;
         }
@@ -95,6 +99,7 @@ public class GameScreen implements Screen,  InputProcessor{
 
         world.render(game.batch);
         player.render(game.batch);
+        FloatingTexts.getInstance().render(game.batch);
         game.batch.end();
         
         hud.render(game.batch, player, orders);
@@ -109,16 +114,35 @@ public class GameScreen implements Screen,  InputProcessor{
             }
         }
 
-        // 交互
+        // 交互：砍树（手持斧子）
         if (Gdx.input.isKeyJustPressed(Input.Keys.SPACE)) {
-            world.handleTreeInteraction(player);
+            if (world.handleTreeInteraction(player)) {
+                spendEnergy(Balance.ENERGY_COST_CHOP);
+            }
         }
 
-        // 采集
+        // 采集（作物 / 果实）
         if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
-            world.handleInteract(player);
+            if (world.handleInteract(player)) {
+                spendEnergy(Balance.ENERGY_COST_HARVEST);
+            }
         }
-        
+
+        // 浇水：Q（鼠标指向的作物，否则最近的干作物）
+        if (Gdx.input.isKeyJustPressed(Input.Keys.Q)) {
+            if (world.tryWater(player)) {
+                FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
+                        "Watered", FloatingTexts.GOOD);
+                spendEnergy(Balance.ENERGY_COST_WATER);
+            }
+        }
+
+        // 吃手持水果恢复体力：C
+        if (Gdx.input.isKeyJustPressed(Input.Keys.C)) eatSelected();
+
+        // 睡觉：N，立即结束当天（体力恢复最多）
+        if (Gdx.input.isKeyJustPressed(Input.Keys.N)) endDay(DayEnd.SLEEP);
+
         // 经济：F 卖出手持物品整组 / R 交付每日订单 / Z 买小麦种子 / X 买玉米种子
         if (Gdx.input.isKeyJustPressed(Input.Keys.F)) orders.sellSelected(player);
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) orders.deliver(player);
@@ -131,7 +155,9 @@ public class GameScreen implements Screen,  InputProcessor{
 
             // UI 点击由 touchDown → hud.onMouseDown 处理，这里只负责挡住 UI 区域
             if (!hud.isMouseOnUI(Gdx.input.getX(), Gdx.input.getY())) {
-                world.tryPlantAtHover(player);
+                if (world.tryPlantAtHover(player)) {
+                    spendEnergy(Balance.ENERGY_COST_PLANT);
+                }
             }
         }
 
@@ -172,6 +198,60 @@ public class GameScreen implements Screen,  InputProcessor{
             hud.setBagVisible(!hud.isBagVisible());
         
         }
+    }
+
+    private enum DayEnd { NATURAL, SLEEP, PASSOUT }
+
+    /** 扣体力并飘字；耗尽则晕倒结束当天。 */
+    private void spendEnergy(int cost) {
+        player.getStamina().spend(cost);
+        FloatingTexts.getInstance().add(player.getX() + player.getWidth() - 8f,
+                player.getY() + player.getHeight() + 14f, "-" + cost + " EN", FloatingTexts.COST);
+        if (player.getStamina().isEmpty()) endDay(DayEnd.PASSOUT);
+    }
+
+    /** 吃手持水果恢复体力（Balance.fruitEnergy） */
+    private void eatSelected() {
+        var stack = player.Getbag().getSelected();
+        if (stack == null || stack.Isempty()) return;
+        int gain = Balance.fruitEnergy(stack.Item);
+        if (gain <= 0) {
+            orders.showMessage("Can't eat " + stack.Item.Id);
+            return;
+        }
+        if (player.getStamina().getCurrent() >= player.getStamina().getMax()) {
+            orders.showMessage("Already full of energy");
+            return;
+        }
+        stack.Decrease(1);
+        player.getStamina().restore(gain);
+        FloatingTexts.getInstance().add(player.getX() + player.getWidth() - 8f,
+                player.getY() + player.getHeight() + 14f, "+" + gain + " EN", FloatingTexts.GOOD);
+    }
+
+    /**
+     * 唯一的跨天入口：自然结束（夜晚过完）/ 主动睡觉 / 体力耗尽晕倒。
+     * 订单与价格刷新、土壤变干、体力恢复都在这里完成。
+     */
+    private void endDay(DayEnd how) {
+        orders.startNewDay();   // 天数+1、计时归零、价格波动、订单刷新
+        world.onNewDay();       // 土壤变干
+
+        float ratio;
+        String msg;
+        switch (how) {
+            case SLEEP -> { ratio = Balance.ENERGY_SLEEP_RATIO; msg = "Slept. Day " + orders.getDay(); }
+            case PASSOUT -> {
+                ratio = Balance.ENERGY_PASSOUT_RATIO;
+                int gold = player.Getwallet().get(CurrencyType.GOLD);
+                int lost = (int) (gold * Balance.PASSOUT_GOLD_PENALTY);
+                if (lost > 0) player.Getwallet().spend(CurrencyType.GOLD, lost);
+                msg = "Passed out! Lost " + lost + "g. Day " + orders.getDay();
+            }
+            default -> { ratio = Balance.ENERGY_NEW_DAY_RATIO; msg = "Day " + orders.getDay() + " - new order, prices changed"; }
+        }
+        player.getStamina().setCurrent(Math.round(player.getStamina().getMax() * ratio));
+        orders.showMessage(msg);
     }
 
     private void updateCamera() {

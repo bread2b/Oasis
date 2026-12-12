@@ -15,6 +15,7 @@ import com.WOA.Oasis.Inventory.Bag;
 import com.WOA.Oasis.Economy.Wallet;
 import com.WOA.Oasis.Economy.CurrencyType;
 import com.WOA.Oasis.Combat.Health;
+import com.WOA.Oasis.Combat.Stamina;
 
 
 public class Player {
@@ -39,6 +40,7 @@ public class Player {
     private Bag bag;
     private Wallet wallet;
     private Health health;
+    private Stamina stamina;
     private TextureAtlas atlas;
 
 
@@ -51,6 +53,7 @@ public class Player {
         bag = new Bag();
         wallet = new Wallet();
         health = new Health(20); // 20 HP = 10 颗心
+        stamina = new Stamina(Balance.ENERGY_MAX);
 
 
         Texture idleTex = new Texture(Gdx.files.internal("textures/mainplayer.png"));
@@ -189,6 +192,15 @@ public class Player {
 
     public Health getHealth() {
         return health;
+    }
+
+    public Stamina getStamina() {
+        return stamina;
+    }
+
+    /** 水资源系统接入点：浇水前调用。目前无限水，恒返回 true；以后在这里扣水壶/水量。 */
+    public boolean tryConsumeWater() {
+        return true;
     }
 
 

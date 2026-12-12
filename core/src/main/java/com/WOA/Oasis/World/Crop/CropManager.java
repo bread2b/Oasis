@@ -43,6 +43,45 @@ public class CropManager {
     }
 
 
+    /**
+     * 浇水：优先浇鼠标指向地块上的干作物；没有则浇交互半径内最近的干作物。
+     * @return 是否真的浇了水
+     */
+    public boolean tryWater(boolean hoverValid, float hoverX, float hoverY,
+                            float playerCenterX, float playerCenterY) {
+        Crop target = null;
+        if (hoverValid) {
+            for (Crop c : crops) {
+                if (Math.abs(c.getX() - hoverX) < 8f && Math.abs(c.getY() - hoverY) < 8f) {
+                    target = c;
+                    break;
+                }
+            }
+            if (target != null && target.isWatered()) return false;
+        }
+        if (target == null) {
+            float best = Balance.CROP_INTERACT_RADIUS * Balance.CROP_INTERACT_RADIUS;
+            for (Crop c : crops) {
+                if (c.isWatered()) continue;
+                float dx = playerCenterX - (c.getX() + 8f);
+                float dy = playerCenterY - (c.getY() + 8f);
+                float d2 = dx * dx + dy * dy;
+                if (d2 <= best) {
+                    best = d2;
+                    target = c;
+                }
+            }
+        }
+        if (target == null) return false;
+        target.water();
+        return true;
+    }
+
+    /** 跨天：所有土壤变干 */
+    public void dryAll() {
+        for (Crop c : crops) c.dry();
+    }
+
     public boolean tryPlant(Crop crop) {
 
     for (Crop c : crops) {

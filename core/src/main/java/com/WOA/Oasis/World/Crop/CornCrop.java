@@ -30,12 +30,8 @@ public class CornCrop extends Crop {
         WorldDropManager dropManager = WorldDropManager.getInstance();
 
         int cornCount = MathUtils.random(1, 2);
-        int seedCount = MathUtils.random(0, 2);
 
         dropManager.Spawn(new DropItem(x, y, ItemRegistry.Corn, cornCount));
-
-        if (seedCount > 0) {
-            dropManager.Spawn(new DropItem(x, y, ItemRegistry.CornSeed, seedCount));
-        }
+        dropSeeds(ItemRegistry.CornSeed);
     }
 }

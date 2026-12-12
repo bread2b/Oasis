@@ -1,6 +1,10 @@
 package com.WOA.Oasis.Ui;
 
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.WOA.Oasis.Balance;
+import com.WOA.Oasis.Inventory.Item;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
@@ -29,6 +33,7 @@ public class Hud {
     private int screenHeight;
 
     private Texture goldIcon;
+    private Texture pixel;
 
     // ===== Health UI =====
     private Texture heartFull;
@@ -89,6 +94,12 @@ public class Hud {
         heartHalf = new Texture("ui/heart_half.png");
         heartEmpty = new Texture("ui/heart_empty.png");
 
+        // 1x1 白色纹理：画体力条与昼夜色调（运行时生成，无新美术）
+        Pixmap pm = new Pixmap(1, 1, Pixmap.Format.RGBA8888);
+        pm.setColor(Color.WHITE);
+        pm.fill();
+        pixel = new Texture(pm);
+        pm.dispose();
 
         // ⭐ 像素风必须：禁用线性采样
         toolbarTex.setFilter(TextureFilter.Nearest, TextureFilter.Nearest);
@@ -108,6 +119,8 @@ public class Hud {
         batch.setProjectionMatrix(camera.combined);
         batch.begin();
 
+        drawDayNightOverlay(batch, orders);   // 先画色调，HUD 画在其上不被染色
+
         float toolbarW = toolbarTex.getWidth()  * UI_SCALE;
         float toolbarH = toolbarTex.getHeight() * UI_SCALE;
 
@@ -123,6 +136,7 @@ public class Hud {
         }
         drawCurrency(batch, player);
         drawHealthBar(batch, player);
+        drawEnergyBar(batch, player);
         drawDebugInfo(batch, player);
         drawOrders(batch, player, orders);
 
@@ -304,11 +318,12 @@ public class Hud {
         float line = 14f * scale;
 
         String[] lines = {
-            "Day " + orders.getDay() + "  (" + orders.getSecondsLeftInDay() + "s left)",
+            "Day " + orders.getDay() + " " + phaseName(orders.getDayProgress())
+                + "  (" + orders.getSecondsLeftInDay() + "s left)",
             "Order: " + orders.getOrderAmount() + " x " + orders.getOrderItem().Id
                 + " @ " + orders.getOrderUnitPrice() + "g  ["
                 + player.Getbag().Count(orders.getOrderItem()) + "/" + orders.getOrderAmount() + "]",
-            "F sell held | R deliver | Z/X buy seed",
+            "F sell | R deliver | Z/X buy seed | Q water | C eat | N sleep",
             orders.getMessage()
         };
         for (int i = 0; i < lines.length; i++) {
@@ -316,6 +331,81 @@ public class Hud {
             layout.setText(countFont, lines[i]);
             countFont.draw(batch, layout, x, y - i * line);
         }
+
+        // 今日价格：^ 高于基础价（绿），v 低于基础价（红）
+        int row = lines.length;
+        layout.setText(countFont, "Today's prices:");
+        countFont.draw(batch, layout, x, y - row++ * line);
+        for (Item item : Balance.PRICE_BOARD_ITEMS) {
+            int base = Balance.sellPrice(item);
+            int now = orders.getMarket().sellPrice(item);
+            int trend = orders.getMarket().trend(item);
+            int pct = Math.round((now - base) * 100f / base);
+            String t = item.Id + " " + now + "g (" + (pct >= 0 ? "+" : "") + pct + "%) "
+                + (trend > 0 ? "^" : trend < 0 ? "v" : "-");
+            countFont.setColor(trend > 0 ? Color.GREEN : trend < 0 ? Color.SALMON : Color.WHITE);
+            layout.setText(countFont, t);
+            countFont.draw(batch, layout, x, y - row++ * line);
+        }
+        countFont.setColor(Color.WHITE);
+    }
+
+    private static String phaseName(float p) {
+        if (p < Balance.DAWN_END) return "Dawn";
+        if (p < Balance.DAY_END) return "Day";
+        if (p < Balance.DUSK_END) return "Dusk";
+        return "Night";
+    }
+
+    // ===== 昼夜色调：关键帧 {进度, r, g, b, a}，相邻关键帧线性插值 =====
+    private static final float[][] TINT_KEYS = {
+        {0f,                                   0.20f, 0.25f, 0.50f, 0.40f},  // 清晨：蓝灰渐亮
+        {Balance.DAWN_END,                     1.00f, 0.85f, 0.60f, 0.00f},  // 白天：无色调
+        {Balance.DAY_END,                      1.00f, 0.85f, 0.60f, 0.00f},
+        {(Balance.DAY_END + Balance.DUSK_END) / 2f, 0.95f, 0.45f, 0.15f, 0.30f}, // 黄昏：橙
+        {Balance.DUSK_END,                     0.05f, 0.07f, 0.25f, 0.55f},  // 夜晚：深蓝
+        {1f,                                   0.05f, 0.07f, 0.25f, 0.60f},
+    };
+
+    private void drawDayNightOverlay(SpriteBatch batch, DailyOrders orders) {
+        if (orders == null) return;
+        float p = orders.getDayProgress();
+        for (int i = 0; i < TINT_KEYS.length - 1; i++) {
+            float[] a = TINT_KEYS[i], b = TINT_KEYS[i + 1];
+            if (p >= a[0] && p <= b[0]) {
+                float t = b[0] > a[0] ? (p - a[0]) / (b[0] - a[0]) : 0f;
+                batch.setColor(
+                    a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t,
+                    a[3] + (b[3] - a[3]) * t, a[4] + (b[4] - a[4]) * t);
+                batch.draw(pixel, 0, 0, screenWidth, screenHeight);
+                break;
+            }
+        }
+        batch.setColor(Color.WHITE);
+    }
+
+    /** 体力条（新增简单显示，不复用红心：红心 = 血量 Health，体力是独立资源） */
+    private void drawEnergyBar(SpriteBatch batch, Player player) {
+        if (player == null || player.getStamina() == null) return;
+        int cur = player.getStamina().getCurrent();
+        int max = player.getStamina().getMax();
+
+        float scale = UI_SCALE;
+        float x = snap(10f * scale);
+        float barW = 100f * scale;
+        float barH = 8f * scale;
+        float y = snap(screenHeight - 10f * scale - 16f * scale - 6f * scale - barH);
+
+        float ratio = max > 0 ? (float) cur / max : 0f;
+        batch.setColor(0f, 0f, 0f, 0.6f);
+        batch.draw(pixel, x - 2, y - 2, barW + 4, barH + 4);
+        // 满 = 绿，低 = 红
+        batch.setColor(1f - ratio, 0.4f + 0.5f * ratio, 0.15f, 1f);
+        batch.draw(pixel, x, y, barW * ratio, barH);
+        batch.setColor(Color.WHITE);
+
+        layout.setText(countFont, "EN " + cur + "/" + max);
+        countFont.draw(batch, layout, x + barW + 6f * scale, y + barH / 2f + layout.height / 2f);
     }
 
     private void drawDebugInfo(SpriteBatch batch, Player player) {
@@ -392,6 +482,7 @@ public class Hud {
         heartHalf.dispose();
         heartEmpty.dispose();
         goldIcon.dispose();
+        pixel.dispose();
     }
 
 

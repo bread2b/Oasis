@@ -10,6 +10,8 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
 import com.WOA.Oasis.Player;
+import com.WOA.Oasis.Inventory.Item;
+import com.WOA.Oasis.Inventory.Items.tool.Axeitem;
 import com.WOA.Oasis.Economy.CurrencyType;
 import com.WOA.Oasis.Inventory.Items.seed.SeedItem;
 import com.WOA.Oasis.World.Tree.TreeBase;
@@ -46,6 +48,8 @@ private boolean hoverValid = false;
 
 // ✅ 绿色覆盖贴图（16x16）
 private com.badlogic.gdx.graphics.Texture plantOverlayTex;
+// 1x1 白色纯色纹理，用于土壤干/湿着色
+private com.badlogic.gdx.graphics.Texture soilTex;
 
 
     public WorldManager(TiledMap map) {
@@ -57,6 +61,13 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
         loadTreesFromTiled(); 
         loadFarmZones();
         plantOverlayTex = new com.badlogic.gdx.graphics.Texture("ui/plant_overlay.png");
+
+        com.badlogic.gdx.graphics.Pixmap pm =
+            new com.badlogic.gdx.graphics.Pixmap(1, 1, com.badlogic.gdx.graphics.Pixmap.Format.RGBA8888);
+        pm.setColor(1f, 1f, 1f, 1f);
+        pm.fill();
+        soilTex = new com.badlogic.gdx.graphics.Texture(pm);
+        pm.dispose();
 
 
     }
@@ -131,10 +142,21 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
             tree.render(batch);
         }
 
+        renderSoil(batch);
         cropManager.render(batch);
         dropManager.Render(batch);
         renderPlantPreview(batch);
 
+    }
+
+    /** 作物下的土壤色块：干 = 浅黄褐，湿 = 深蓝褐（纯色调，无新美术） */
+    private void renderSoil(SpriteBatch batch) {
+        for (Crop c : cropManager.getCrops()) {
+            if (c.isWatered()) batch.setColor(0.18f, 0.12f, 0.08f, 0.55f);
+            else batch.setColor(0.75f, 0.62f, 0.35f, 0.40f);
+            batch.draw(soilTex, c.getX(), c.getY(), 16, 16);
+        }
+        batch.setColor(1f, 1f, 1f, 1f);
     }
 
     private void renderPlantPreview(SpriteBatch batch) {
@@ -150,15 +172,19 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
         this.allowPlantPreview = visible;
     }
 
-    public void handleTreeInteraction(Player player) {
+    /** @return 是否真的砍了一下树（用于扣体力） */
+    public boolean handleTreeInteraction(Player player) {
         for (int i = trees.size - 1; i >= 0; i--) {
             TreeBase tree = trees.get(i);
             if (tree.isNear(player.getCenterX(), player.getCenterY())) {
-                boolean remove = tree.interact(player.Getbag().getSelectedItem());
+                Item held = player.Getbag().getSelectedItem();
+                boolean chopped = held instanceof Axeitem && tree.canChop();
+                boolean remove = tree.interact(held);
                 if (remove) trees.removeIndex(i);
-                break;
+                return chopped;
             }
         }
+        return false;
     }
 
     public void handleHarvest(Player player) {
@@ -170,30 +196,33 @@ private com.badlogic.gdx.graphics.Texture plantOverlayTex;
         }
     }
 
-    public void handleInteract(Player player) {
+    /** @return 是否收获了作物或果实（用于扣体力） */
+    public boolean handleInteract(Player player) {
 
     // 1️⃣ 先采作物
     if (cropManager.tryHarvest(player.getCenterX(), player.getCenterY())) {
-        return;
+        return true;
     }
 
     // 2️⃣ 再采树的果实（不是砍树）
     for (TreeBase tree : trees) {
         if (tree.isNear(player.getCenterX(), player.getCenterY()) && tree.canHarvest()) {
             tree.harvest();
-            return;
+            return true;
         }
     }
+    return false;
 }
 
 
-public void tryPlantAtHover(Player player) {
-    if (!hoverValid) return;
+/** @return 是否成功种下（用于扣体力） */
+public boolean tryPlantAtHover(Player player) {
+    if (!hoverValid) return false;
 
     var stack = player.Getbag().getSelected();
-    if (stack == null || stack.Isempty()) return;
+    if (stack == null || stack.Isempty()) return false;
 
-    if (!(stack.Item instanceof SeedItem seed)) return;
+    if (!(stack.Item instanceof SeedItem seed)) return false;
 
     Crop crop = seed.createCrop(hoverX, hoverY);
 
@@ -201,6 +230,18 @@ public void tryPlantAtHover(Player player) {
     if (planted) {
         stack.Decrease(1);
     }
+    return planted;
+}
+
+/** 浇水（Q 键）。水资源系统接入点：player.tryConsumeWater()。@return 是否浇了水 */
+public boolean tryWater(Player player) {
+    if (!player.tryConsumeWater()) return false;
+    return cropManager.tryWater(hoverValid, hoverX, hoverY, player.getCenterX(), player.getCenterY());
+}
+
+/** 跨天的世界部分：土壤变干 */
+public void onNewDay() {
+    cropManager.dryAll();
 }
 
 

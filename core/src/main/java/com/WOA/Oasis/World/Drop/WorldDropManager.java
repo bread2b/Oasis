@@ -3,6 +3,7 @@ package com.WOA.Oasis.World.Drop;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.utils.Array;
 import com.WOA.Oasis.Player;
+import com.WOA.Oasis.Ui.FloatingTexts;
 
 /**
  * WorldDropManager
@@ -76,12 +77,19 @@ public class WorldDropManager {
 
         if (drop instanceof DropCurrency) {
             drop.onPickup(player);
+            FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
+                    "+" + drop.Amount + "g", FloatingTexts.GOLD);
             drops.removeIndex(i);
             continue;
         }
 
         // 普通物品
-        drop.Amount -= player.Getbag().Additem(drop.Item, drop.Amount);
+        int added = player.Getbag().Additem(drop.Item, drop.Amount);
+        if (added > 0) {
+            FloatingTexts.getInstance().add(player.getX(), player.getY() + player.getHeight() + 6f,
+                    "+" + added + " " + drop.Item.Id, FloatingTexts.ITEM);
+        }
+        drop.Amount -= added;
         if (drop.Amount <= 0) {
             drops.removeIndex(i);
         }
