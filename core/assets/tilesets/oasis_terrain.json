@@ -1,0 +1,1818 @@
+{
+ "image": "oasis_terrain.png",
+ "tile": 16,
+ "columns": 16,
+ "rows": 15,
+ "wang": {
+  "type": "corner",
+  "note": "wangid = [top,topright,right,bottomright,bottom,bottomleft,left,topleft]; only odd (corner) slots used. Row bits: NW=1 NE=2 SE=4 SW=8 = corner is the HI terrain of the pair.",
+  "colors": {
+   "1": "sand",
+   "2": "grass",
+   "3": "water",
+   "4": "dune"
+  },
+  "path_wangset": "second corner wangset \"path\": 1 colour (dirt), 0 = empty; alpha overlay tiles path_edge_XX + path_0..3, draw on a layer above ground",
+  "pairs": {
+   "sand_grass": {
+    "lo": "sand",
+    "hi": "grass",
+    "variants": 2,
+    "animated": false
+   },
+   "grass_water": {
+    "lo": "water",
+    "hi": "grass",
+    "variants": 1,
+    "animated": true
+   },
+   "sand_water": {
+    "lo": "water",
+    "hi": "sand",
+    "variants": 1,
+    "animated": true
+   },
+   "sand_dune": {
+    "lo": "sand",
+    "hi": "dune",
+    "variants": 1,
+    "animated": false
+   }
+  },
+  "legal_corner_sets": [
+   "sand+grass",
+   "grass+water",
+   "sand+water",
+   "sand+dune"
+  ]
+ },
+ "tiles": {
+  "sand_0": {
+   "id": 0,
+   "type": "sand",
+   "terrain": "sand"
+  },
+  "sand_1": {
+   "id": 1,
+   "type": "sand",
+   "terrain": "sand"
+  },
+  "sand_2": {
+   "id": 2,
+   "type": "sand",
+   "terrain": "sand"
+  },
+  "sand_3": {
+   "id": 3,
+   "type": "sand",
+   "terrain": "sand"
+  },
+  "sand_4": {
+   "id": 4,
+   "type": "sand",
+   "terrain": "sand"
+  },
+  "sand_5": {
+   "id": 5,
+   "type": "sand",
+   "terrain": "sand"
+  },
+  "wet_sand_0": {
+   "id": 6,
+   "type": "wet_sand",
+   "terrain": "sand"
+  },
+  "wet_sand_1": {
+   "id": 7,
+   "type": "wet_sand",
+   "terrain": "sand"
+  },
+  "wet_sand_2": {
+   "id": 8,
+   "type": "wet_sand",
+   "terrain": "sand"
+  },
+  "dune_0": {
+   "id": 9,
+   "type": "dune",
+   "terrain": "dune"
+  },
+  "dune_1": {
+   "id": 10,
+   "type": "dune",
+   "terrain": "dune"
+  },
+  "dune_2": {
+   "id": 11,
+   "type": "dune",
+   "terrain": "dune"
+  },
+  "dune_3": {
+   "id": 12,
+   "type": "dune",
+   "terrain": "dune"
+  },
+  "grass_0": {
+   "id": 16,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_1": {
+   "id": 17,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_2": {
+   "id": 18,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_3": {
+   "id": 19,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_flower_0": {
+   "id": 20,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_flower_1": {
+   "id": 21,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_clover_0": {
+   "id": 22,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "grass_clover_1": {
+   "id": 23,
+   "type": "grass",
+   "terrain": "grass"
+  },
+  "path_0": {
+   "id": 24,
+   "type": "path",
+   "terrain": "dirt"
+  },
+  "path_1": {
+   "id": 25,
+   "type": "path",
+   "terrain": "dirt"
+  },
+  "path_2": {
+   "id": 26,
+   "type": "path",
+   "terrain": "dirt"
+  },
+  "path_3": {
+   "id": 27,
+   "type": "path",
+   "terrain": "dirt"
+  },
+  "farm_dry_0": {
+   "id": 28,
+   "type": "farm_dry",
+   "soil": "dry"
+  },
+  "farm_dry_1": {
+   "id": 29,
+   "type": "farm_dry",
+   "soil": "dry"
+  },
+  "farm_dry_furrow_0": {
+   "id": 30,
+   "type": "farm_dry",
+   "soil": "dry",
+   "furrow": true
+  },
+  "farm_dry_furrow_1": {
+   "id": 31,
+   "type": "farm_dry",
+   "soil": "dry",
+   "furrow": true
+  },
+  "farm_wet_0": {
+   "id": 32,
+   "type": "farm_wet",
+   "soil": "wet"
+  },
+  "farm_wet_1": {
+   "id": 33,
+   "type": "farm_wet",
+   "soil": "wet"
+  },
+  "farm_wet_furrow_0": {
+   "id": 34,
+   "type": "farm_wet",
+   "soil": "wet",
+   "furrow": true
+  },
+  "farm_wet_furrow_1": {
+   "id": 35,
+   "type": "farm_wet",
+   "soil": "wet",
+   "furrow": true
+  },
+  "water_0_f0": {
+   "id": 36,
+   "type": "water",
+   "terrain": "water",
+   "solid": true,
+   "anim": "frame0"
+  },
+  "water_0_f1": {
+   "id": 37,
+   "type": "water",
+   "terrain": "water",
+   "solid": true,
+   "anim": "frame1"
+  },
+  "water_1_f0": {
+   "id": 38,
+   "type": "water",
+   "terrain": "water",
+   "solid": true,
+   "anim": "frame0"
+  },
+  "water_1_f1": {
+   "id": 39,
+   "type": "water",
+   "terrain": "water",
+   "solid": true,
+   "anim": "frame1"
+  },
+  "sand_grass_0_01": {
+   "id": 49,
+   "type": "trans_sand_grass",
+   "corners": "2,1,1,1",
+   "bits": 1,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_02": {
+   "id": 50,
+   "type": "trans_sand_grass",
+   "corners": "1,2,1,1",
+   "bits": 2,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_03": {
+   "id": 51,
+   "type": "trans_sand_grass",
+   "corners": "2,2,1,1",
+   "bits": 3,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_04": {
+   "id": 52,
+   "type": "trans_sand_grass",
+   "corners": "1,1,2,1",
+   "bits": 4,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_05": {
+   "id": 53,
+   "type": "trans_sand_grass",
+   "corners": "2,1,2,1",
+   "bits": 5,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_06": {
+   "id": 54,
+   "type": "trans_sand_grass",
+   "corners": "1,2,2,1",
+   "bits": 6,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_07": {
+   "id": 55,
+   "type": "trans_sand_grass",
+   "corners": "2,2,2,1",
+   "bits": 7,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_08": {
+   "id": 56,
+   "type": "trans_sand_grass",
+   "corners": "1,1,1,2",
+   "bits": 8,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_09": {
+   "id": 57,
+   "type": "trans_sand_grass",
+   "corners": "2,1,1,2",
+   "bits": 9,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_10": {
+   "id": 58,
+   "type": "trans_sand_grass",
+   "corners": "1,2,1,2",
+   "bits": 10,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_11": {
+   "id": 59,
+   "type": "trans_sand_grass",
+   "corners": "2,2,1,2",
+   "bits": 11,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_12": {
+   "id": 60,
+   "type": "trans_sand_grass",
+   "corners": "1,1,2,2",
+   "bits": 12,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_13": {
+   "id": 61,
+   "type": "trans_sand_grass",
+   "corners": "2,1,2,2",
+   "bits": 13,
+   "pair": "sand_grass"
+  },
+  "sand_grass_0_14": {
+   "id": 62,
+   "type": "trans_sand_grass",
+   "corners": "1,2,2,2",
+   "bits": 14,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_01": {
+   "id": 65,
+   "type": "trans_sand_grass",
+   "corners": "2,1,1,1",
+   "bits": 1,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_02": {
+   "id": 66,
+   "type": "trans_sand_grass",
+   "corners": "1,2,1,1",
+   "bits": 2,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_03": {
+   "id": 67,
+   "type": "trans_sand_grass",
+   "corners": "2,2,1,1",
+   "bits": 3,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_04": {
+   "id": 68,
+   "type": "trans_sand_grass",
+   "corners": "1,1,2,1",
+   "bits": 4,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_05": {
+   "id": 69,
+   "type": "trans_sand_grass",
+   "corners": "2,1,2,1",
+   "bits": 5,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_06": {
+   "id": 70,
+   "type": "trans_sand_grass",
+   "corners": "1,2,2,1",
+   "bits": 6,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_07": {
+   "id": 71,
+   "type": "trans_sand_grass",
+   "corners": "2,2,2,1",
+   "bits": 7,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_08": {
+   "id": 72,
+   "type": "trans_sand_grass",
+   "corners": "1,1,1,2",
+   "bits": 8,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_09": {
+   "id": 73,
+   "type": "trans_sand_grass",
+   "corners": "2,1,1,2",
+   "bits": 9,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_10": {
+   "id": 74,
+   "type": "trans_sand_grass",
+   "corners": "1,2,1,2",
+   "bits": 10,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_11": {
+   "id": 75,
+   "type": "trans_sand_grass",
+   "corners": "2,2,1,2",
+   "bits": 11,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_12": {
+   "id": 76,
+   "type": "trans_sand_grass",
+   "corners": "1,1,2,2",
+   "bits": 12,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_13": {
+   "id": 77,
+   "type": "trans_sand_grass",
+   "corners": "2,1,2,2",
+   "bits": 13,
+   "pair": "sand_grass"
+  },
+  "sand_grass_1_14": {
+   "id": 78,
+   "type": "trans_sand_grass",
+   "corners": "1,2,2,2",
+   "bits": 14,
+   "pair": "sand_grass"
+  },
+  "grass_water_0f0_01": {
+   "id": 81,
+   "type": "trans_grass_water",
+   "corners": "2,3,3,3",
+   "bits": 1,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_02": {
+   "id": 82,
+   "type": "trans_grass_water",
+   "corners": "3,2,3,3",
+   "bits": 2,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_03": {
+   "id": 83,
+   "type": "trans_grass_water",
+   "corners": "2,2,3,3",
+   "bits": 3,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_04": {
+   "id": 84,
+   "type": "trans_grass_water",
+   "corners": "3,3,2,3",
+   "bits": 4,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_05": {
+   "id": 85,
+   "type": "trans_grass_water",
+   "corners": "2,3,2,3",
+   "bits": 5,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_06": {
+   "id": 86,
+   "type": "trans_grass_water",
+   "corners": "3,2,2,3",
+   "bits": 6,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_07": {
+   "id": 87,
+   "type": "trans_grass_water",
+   "corners": "2,2,2,3",
+   "bits": 7,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_08": {
+   "id": 88,
+   "type": "trans_grass_water",
+   "corners": "3,3,3,2",
+   "bits": 8,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_09": {
+   "id": 89,
+   "type": "trans_grass_water",
+   "corners": "2,3,3,2",
+   "bits": 9,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_10": {
+   "id": 90,
+   "type": "trans_grass_water",
+   "corners": "3,2,3,2",
+   "bits": 10,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_11": {
+   "id": 91,
+   "type": "trans_grass_water",
+   "corners": "2,2,3,2",
+   "bits": 11,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_12": {
+   "id": 92,
+   "type": "trans_grass_water",
+   "corners": "3,3,2,2",
+   "bits": 12,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_13": {
+   "id": 93,
+   "type": "trans_grass_water",
+   "corners": "2,3,2,2",
+   "bits": 13,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f0_14": {
+   "id": 94,
+   "type": "trans_grass_water",
+   "corners": "3,2,2,2",
+   "bits": 14,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "grass_water_0f1_01": {
+   "id": 97,
+   "type": "trans_grass_water",
+   "corners": "2,3,3,3",
+   "bits": 1,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_02": {
+   "id": 98,
+   "type": "trans_grass_water",
+   "corners": "3,2,3,3",
+   "bits": 2,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_03": {
+   "id": 99,
+   "type": "trans_grass_water",
+   "corners": "2,2,3,3",
+   "bits": 3,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_04": {
+   "id": 100,
+   "type": "trans_grass_water",
+   "corners": "3,3,2,3",
+   "bits": 4,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_05": {
+   "id": 101,
+   "type": "trans_grass_water",
+   "corners": "2,3,2,3",
+   "bits": 5,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_06": {
+   "id": 102,
+   "type": "trans_grass_water",
+   "corners": "3,2,2,3",
+   "bits": 6,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_07": {
+   "id": 103,
+   "type": "trans_grass_water",
+   "corners": "2,2,2,3",
+   "bits": 7,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_08": {
+   "id": 104,
+   "type": "trans_grass_water",
+   "corners": "3,3,3,2",
+   "bits": 8,
+   "pair": "grass_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_09": {
+   "id": 105,
+   "type": "trans_grass_water",
+   "corners": "2,3,3,2",
+   "bits": 9,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_10": {
+   "id": 106,
+   "type": "trans_grass_water",
+   "corners": "3,2,3,2",
+   "bits": 10,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_11": {
+   "id": 107,
+   "type": "trans_grass_water",
+   "corners": "2,2,3,2",
+   "bits": 11,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_12": {
+   "id": 108,
+   "type": "trans_grass_water",
+   "corners": "3,3,2,2",
+   "bits": 12,
+   "pair": "grass_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_13": {
+   "id": 109,
+   "type": "trans_grass_water",
+   "corners": "2,3,2,2",
+   "bits": 13,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "grass_water_0f1_14": {
+   "id": 110,
+   "type": "trans_grass_water",
+   "corners": "3,2,2,2",
+   "bits": 14,
+   "pair": "grass_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f0_01": {
+   "id": 113,
+   "type": "trans_sand_water",
+   "corners": "1,3,3,3",
+   "bits": 1,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_02": {
+   "id": 114,
+   "type": "trans_sand_water",
+   "corners": "3,1,3,3",
+   "bits": 2,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_03": {
+   "id": 115,
+   "type": "trans_sand_water",
+   "corners": "1,1,3,3",
+   "bits": 3,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_04": {
+   "id": 116,
+   "type": "trans_sand_water",
+   "corners": "3,3,1,3",
+   "bits": 4,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_05": {
+   "id": 117,
+   "type": "trans_sand_water",
+   "corners": "1,3,1,3",
+   "bits": 5,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_06": {
+   "id": 118,
+   "type": "trans_sand_water",
+   "corners": "3,1,1,3",
+   "bits": 6,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_07": {
+   "id": 119,
+   "type": "trans_sand_water",
+   "corners": "1,1,1,3",
+   "bits": 7,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_08": {
+   "id": 120,
+   "type": "trans_sand_water",
+   "corners": "3,3,3,1",
+   "bits": 8,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_09": {
+   "id": 121,
+   "type": "trans_sand_water",
+   "corners": "1,3,3,1",
+   "bits": 9,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_10": {
+   "id": 122,
+   "type": "trans_sand_water",
+   "corners": "3,1,3,1",
+   "bits": 10,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_11": {
+   "id": 123,
+   "type": "trans_sand_water",
+   "corners": "1,1,3,1",
+   "bits": 11,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_12": {
+   "id": 124,
+   "type": "trans_sand_water",
+   "corners": "3,3,1,1",
+   "bits": 12,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_13": {
+   "id": 125,
+   "type": "trans_sand_water",
+   "corners": "1,3,1,1",
+   "bits": 13,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f0_14": {
+   "id": 126,
+   "type": "trans_sand_water",
+   "corners": "3,1,1,1",
+   "bits": 14,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame0"
+  },
+  "sand_water_0f1_01": {
+   "id": 129,
+   "type": "trans_sand_water",
+   "corners": "1,3,3,3",
+   "bits": 1,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_02": {
+   "id": 130,
+   "type": "trans_sand_water",
+   "corners": "3,1,3,3",
+   "bits": 2,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_03": {
+   "id": 131,
+   "type": "trans_sand_water",
+   "corners": "1,1,3,3",
+   "bits": 3,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_04": {
+   "id": 132,
+   "type": "trans_sand_water",
+   "corners": "3,3,1,3",
+   "bits": 4,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_05": {
+   "id": 133,
+   "type": "trans_sand_water",
+   "corners": "1,3,1,3",
+   "bits": 5,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_06": {
+   "id": 134,
+   "type": "trans_sand_water",
+   "corners": "3,1,1,3",
+   "bits": 6,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_07": {
+   "id": 135,
+   "type": "trans_sand_water",
+   "corners": "1,1,1,3",
+   "bits": 7,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_08": {
+   "id": 136,
+   "type": "trans_sand_water",
+   "corners": "3,3,3,1",
+   "bits": 8,
+   "pair": "sand_water",
+   "water_corners": 3,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_09": {
+   "id": 137,
+   "type": "trans_sand_water",
+   "corners": "1,3,3,1",
+   "bits": 9,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_10": {
+   "id": 138,
+   "type": "trans_sand_water",
+   "corners": "3,1,3,1",
+   "bits": 10,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_11": {
+   "id": 139,
+   "type": "trans_sand_water",
+   "corners": "1,1,3,1",
+   "bits": 11,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_12": {
+   "id": 140,
+   "type": "trans_sand_water",
+   "corners": "3,3,1,1",
+   "bits": 12,
+   "pair": "sand_water",
+   "water_corners": 2,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_13": {
+   "id": 141,
+   "type": "trans_sand_water",
+   "corners": "1,3,1,1",
+   "bits": 13,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_water_0f1_14": {
+   "id": 142,
+   "type": "trans_sand_water",
+   "corners": "3,1,1,1",
+   "bits": 14,
+   "pair": "sand_water",
+   "water_corners": 1,
+   "solid": false,
+   "anim": "frame1"
+  },
+  "sand_dune_0_01": {
+   "id": 145,
+   "type": "trans_sand_dune",
+   "corners": "4,1,1,1",
+   "bits": 1,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_02": {
+   "id": 146,
+   "type": "trans_sand_dune",
+   "corners": "1,4,1,1",
+   "bits": 2,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_03": {
+   "id": 147,
+   "type": "trans_sand_dune",
+   "corners": "4,4,1,1",
+   "bits": 3,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_04": {
+   "id": 148,
+   "type": "trans_sand_dune",
+   "corners": "1,1,4,1",
+   "bits": 4,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_05": {
+   "id": 149,
+   "type": "trans_sand_dune",
+   "corners": "4,1,4,1",
+   "bits": 5,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_06": {
+   "id": 150,
+   "type": "trans_sand_dune",
+   "corners": "1,4,4,1",
+   "bits": 6,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_07": {
+   "id": 151,
+   "type": "trans_sand_dune",
+   "corners": "4,4,4,1",
+   "bits": 7,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_08": {
+   "id": 152,
+   "type": "trans_sand_dune",
+   "corners": "1,1,1,4",
+   "bits": 8,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_09": {
+   "id": 153,
+   "type": "trans_sand_dune",
+   "corners": "4,1,1,4",
+   "bits": 9,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_10": {
+   "id": 154,
+   "type": "trans_sand_dune",
+   "corners": "1,4,1,4",
+   "bits": 10,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_11": {
+   "id": 155,
+   "type": "trans_sand_dune",
+   "corners": "4,4,1,4",
+   "bits": 11,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_12": {
+   "id": 156,
+   "type": "trans_sand_dune",
+   "corners": "1,1,4,4",
+   "bits": 12,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_13": {
+   "id": 157,
+   "type": "trans_sand_dune",
+   "corners": "4,1,4,4",
+   "bits": 13,
+   "pair": "sand_dune"
+  },
+  "sand_dune_0_14": {
+   "id": 158,
+   "type": "trans_sand_dune",
+   "corners": "1,4,4,4",
+   "bits": 14,
+   "pair": "sand_dune"
+  },
+  "path_edge_01": {
+   "id": 161,
+   "type": "trans_path_edge",
+   "corners": "1,0,0,0",
+   "bits": 1,
+   "overlay": true
+  },
+  "path_edge_02": {
+   "id": 162,
+   "type": "trans_path_edge",
+   "corners": "0,1,0,0",
+   "bits": 2,
+   "overlay": true
+  },
+  "path_edge_03": {
+   "id": 163,
+   "type": "trans_path_edge",
+   "corners": "1,1,0,0",
+   "bits": 3,
+   "overlay": true
+  },
+  "path_edge_04": {
+   "id": 164,
+   "type": "trans_path_edge",
+   "corners": "0,0,1,0",
+   "bits": 4,
+   "overlay": true
+  },
+  "path_edge_05": {
+   "id": 165,
+   "type": "trans_path_edge",
+   "corners": "1,0,1,0",
+   "bits": 5,
+   "overlay": true
+  },
+  "path_edge_06": {
+   "id": 166,
+   "type": "trans_path_edge",
+   "corners": "0,1,1,0",
+   "bits": 6,
+   "overlay": true
+  },
+  "path_edge_07": {
+   "id": 167,
+   "type": "trans_path_edge",
+   "corners": "1,1,1,0",
+   "bits": 7,
+   "overlay": true
+  },
+  "path_edge_08": {
+   "id": 168,
+   "type": "trans_path_edge",
+   "corners": "0,0,0,1",
+   "bits": 8,
+   "overlay": true
+  },
+  "path_edge_09": {
+   "id": 169,
+   "type": "trans_path_edge",
+   "corners": "1,0,0,1",
+   "bits": 9,
+   "overlay": true
+  },
+  "path_edge_10": {
+   "id": 170,
+   "type": "trans_path_edge",
+   "corners": "0,1,0,1",
+   "bits": 10,
+   "overlay": true
+  },
+  "path_edge_11": {
+   "id": 171,
+   "type": "trans_path_edge",
+   "corners": "1,1,0,1",
+   "bits": 11,
+   "overlay": true
+  },
+  "path_edge_12": {
+   "id": 172,
+   "type": "trans_path_edge",
+   "corners": "0,0,1,1",
+   "bits": 12,
+   "overlay": true
+  },
+  "path_edge_13": {
+   "id": 173,
+   "type": "trans_path_edge",
+   "corners": "1,0,1,1",
+   "bits": 13,
+   "overlay": true
+  },
+  "path_edge_14": {
+   "id": 174,
+   "type": "trans_path_edge",
+   "corners": "0,1,1,1",
+   "bits": 14,
+   "overlay": true
+  },
+  "farm_dry_edge_c": {
+   "id": 176,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "c"
+  },
+  "farm_dry_edge_n": {
+   "id": 177,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "n"
+  },
+  "farm_dry_edge_ne": {
+   "id": 178,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "ne"
+  },
+  "farm_dry_edge_e": {
+   "id": 179,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "e"
+  },
+  "farm_dry_edge_se": {
+   "id": 180,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "se"
+  },
+  "farm_dry_edge_s": {
+   "id": 181,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "s"
+  },
+  "farm_dry_edge_sw": {
+   "id": 182,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "sw"
+  },
+  "farm_dry_edge_w": {
+   "id": 183,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "w"
+  },
+  "farm_dry_edge_nw": {
+   "id": 184,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "nw"
+  },
+  "farm_dry_edge_in_ne": {
+   "id": 185,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "in_ne"
+  },
+  "farm_dry_edge_in_se": {
+   "id": 186,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "in_se"
+  },
+  "farm_dry_edge_in_sw": {
+   "id": 187,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "in_sw"
+  },
+  "farm_dry_edge_in_nw": {
+   "id": 188,
+   "type": "farm_edge",
+   "soil": "dry",
+   "piece": "in_nw"
+  },
+  "farm_wet_edge_c": {
+   "id": 192,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "c"
+  },
+  "farm_wet_edge_n": {
+   "id": 193,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "n"
+  },
+  "farm_wet_edge_ne": {
+   "id": 194,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "ne"
+  },
+  "farm_wet_edge_e": {
+   "id": 195,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "e"
+  },
+  "farm_wet_edge_se": {
+   "id": 196,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "se"
+  },
+  "farm_wet_edge_s": {
+   "id": 197,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "s"
+  },
+  "farm_wet_edge_sw": {
+   "id": 198,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "sw"
+  },
+  "farm_wet_edge_w": {
+   "id": 199,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "w"
+  },
+  "farm_wet_edge_nw": {
+   "id": 200,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "nw"
+  },
+  "farm_wet_edge_in_ne": {
+   "id": 201,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "in_ne"
+  },
+  "farm_wet_edge_in_se": {
+   "id": 202,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "in_se"
+  },
+  "farm_wet_edge_in_sw": {
+   "id": 203,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "in_sw"
+  },
+  "farm_wet_edge_in_nw": {
+   "id": 204,
+   "type": "farm_edge",
+   "soil": "wet",
+   "piece": "in_nw"
+  },
+  "rock_0": {
+   "id": 208,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "rock_1": {
+   "id": 209,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "rock_2": {
+   "id": 210,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "rock_3": {
+   "id": 211,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "rock_4": {
+   "id": 212,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "pebbles_0": {
+   "id": 213,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "pebbles_1": {
+   "id": 214,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "pebbles_2": {
+   "id": 215,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "pebbles_3": {
+   "id": 216,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "cactus_0": {
+   "id": 217,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "cactus_1": {
+   "id": 218,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "cactus_2": {
+   "id": 219,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "cactus_tall_top": {
+   "id": 220,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "cactus_tall_bottom": {
+   "id": 221,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "dry_tuft_0": {
+   "id": 222,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "dry_tuft_1": {
+   "id": 223,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "dry_tuft_2": {
+   "id": 224,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "dry_tuft_3": {
+   "id": 225,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "flower_pink": {
+   "id": 226,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "flower_yellow": {
+   "id": 227,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "flower_white": {
+   "id": 228,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "flower_blue": {
+   "id": 229,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "flower_orange": {
+   "id": 230,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "flower_mixed": {
+   "id": 231,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "clover_0": {
+   "id": 232,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "clover_1": {
+   "id": 233,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "shrub_0": {
+   "id": 234,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "shrub_1": {
+   "id": 235,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "shrub_2": {
+   "id": 236,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "fence_h": {
+   "id": 237,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "fence_v": {
+   "id": 238,
+   "type": "decor",
+   "layer": "decor"
+  },
+  "fence_post": {
+   "id": 239,
+   "type": "decor",
+   "layer": "decor"
+  }
+ },
+ "animations": {
+  "36": [
+   {
+    "tileid": 36,
+    "duration": 450
+   },
+   {
+    "tileid": 37,
+    "duration": 450
+   }
+  ],
+  "38": [
+   {
+    "tileid": 38,
+    "duration": 450
+   },
+   {
+    "tileid": 39,
+    "duration": 450
+   }
+  ],
+  "81": [
+   {
+    "tileid": 81,
+    "duration": 450
+   },
+   {
+    "tileid": 97,
+    "duration": 450
+   }
+  ],
+  "82": [
+   {
+    "tileid": 82,
+    "duration": 450
+   },
+   {
+    "tileid": 98,
+    "duration": 450
+   }
+  ],
+  "83": [
+   {
+    "tileid": 83,
+    "duration": 450
+   },
+   {
+    "tileid": 99,
+    "duration": 450
+   }
+  ],
+  "84": [
+   {
+    "tileid": 84,
+    "duration": 450
+   },
+   {
+    "tileid": 100,
+    "duration": 450
+   }
+  ],
+  "85": [
+   {
+    "tileid": 85,
+    "duration": 450
+   },
+   {
+    "tileid": 101,
+    "duration": 450
+   }
+  ],
+  "86": [
+   {
+    "tileid": 86,
+    "duration": 450
+   },
+   {
+    "tileid": 102,
+    "duration": 450
+   }
+  ],
+  "87": [
+   {
+    "tileid": 87,
+    "duration": 450
+   },
+   {
+    "tileid": 103,
+    "duration": 450
+   }
+  ],
+  "88": [
+   {
+    "tileid": 88,
+    "duration": 450
+   },
+   {
+    "tileid": 104,
+    "duration": 450
+   }
+  ],
+  "89": [
+   {
+    "tileid": 89,
+    "duration": 450
+   },
+   {
+    "tileid": 105,
+    "duration": 450
+   }
+  ],
+  "90": [
+   {
+    "tileid": 90,
+    "duration": 450
+   },
+   {
+    "tileid": 106,
+    "duration": 450
+   }
+  ],
+  "91": [
+   {
+    "tileid": 91,
+    "duration": 450
+   },
+   {
+    "tileid": 107,
+    "duration": 450
+   }
+  ],
+  "92": [
+   {
+    "tileid": 92,
+    "duration": 450
+   },
+   {
+    "tileid": 108,
+    "duration": 450
+   }
+  ],
+  "93": [
+   {
+    "tileid": 93,
+    "duration": 450
+   },
+   {
+    "tileid": 109,
+    "duration": 450
+   }
+  ],
+  "94": [
+   {
+    "tileid": 94,
+    "duration": 450
+   },
+   {
+    "tileid": 110,
+    "duration": 450
+   }
+  ],
+  "113": [
+   {
+    "tileid": 113,
+    "duration": 450
+   },
+   {
+    "tileid": 129,
+    "duration": 450
+   }
+  ],
+  "114": [
+   {
+    "tileid": 114,
+    "duration": 450
+   },
+   {
+    "tileid": 130,
+    "duration": 450
+   }
+  ],
+  "115": [
+   {
+    "tileid": 115,
+    "duration": 450
+   },
+   {
+    "tileid": 131,
+    "duration": 450
+   }
+  ],
+  "116": [
+   {
+    "tileid": 116,
+    "duration": 450
+   },
+   {
+    "tileid": 132,
+    "duration": 450
+   }
+  ],
+  "117": [
+   {
+    "tileid": 117,
+    "duration": 450
+   },
+   {
+    "tileid": 133,
+    "duration": 450
+   }
+  ],
+  "118": [
+   {
+    "tileid": 118,
+    "duration": 450
+   },
+   {
+    "tileid": 134,
+    "duration": 450
+   }
+  ],
+  "119": [
+   {
+    "tileid": 119,
+    "duration": 450
+   },
+   {
+    "tileid": 135,
+    "duration": 450
+   }
+  ],
+  "120": [
+   {
+    "tileid": 120,
+    "duration": 450
+   },
+   {
+    "tileid": 136,
+    "duration": 450
+   }
+  ],
+  "121": [
+   {
+    "tileid": 121,
+    "duration": 450
+   },
+   {
+    "tileid": 137,
+    "duration": 450
+   }
+  ],
+  "122": [
+   {
+    "tileid": 122,
+    "duration": 450
+   },
+   {
+    "tileid": 138,
+    "duration": 450
+   }
+  ],
+  "123": [
+   {
+    "tileid": 123,
+    "duration": 450
+   },
+   {
+    "tileid": 139,
+    "duration": 450
+   }
+  ],
+  "124": [
+   {
+    "tileid": 124,
+    "duration": 450
+   },
+   {
+    "tileid": 140,
+    "duration": 450
+   }
+  ],
+  "125": [
+   {
+    "tileid": 125,
+    "duration": 450
+   },
+   {
+    "tileid": 141,
+    "duration": 450
+   }
+  ],
+  "126": [
+   {
+    "tileid": 126,
+    "duration": 450
+   },
+   {
+    "tileid": 142,
+    "duration": 450
+   }
+  ]
+ }
+}

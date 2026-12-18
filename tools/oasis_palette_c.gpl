@@ -1,0 +1,61 @@
+GIMP Palette
+Name: oasis_c_batch1
+Columns: 8
+#
+251 208 140	sand_0
+242 186 114	sand_1
+229 162  92	sand_2
+212 137  74	sand_3
+186 111  63	sand_4
+151  86  50	sand_5
+120  68  42	sand_6
+201 149  95	earth_0
+168 104  60	earth_1
+140  83  47	earth_2
+115  69  42	earth_3
+ 98  58  37	earth_4
+ 82  56  37	earth_5
+ 70  43  30	earth_6
+ 61  37  24	earth_7
+201 138  98	roof_0
+168  96  58	roof_1
+138  74  48	roof_2
+180 200 102	grass_0
+138 154  75	grass_1
+111 131  55	grass_2
+ 93 114  51	grass_3
+ 76  96  44	grass_4
+ 62  83  40	grass_5
+ 53  73  38	grass_6
+ 45  66  37	grass_7
+ 37  57  36	grass_8
+167 202 214	water_0
+131 172 192	water_1
+103 147 174	water_2
+ 81 123 152	water_3
+ 63 102 131	water_4
+ 49  85 112	water_5
+ 42  73 100	water_6
+ 36  63  89	water_7
+ 30  56  79	water_8
+115 138 146	steel_0
+ 83 105 115	steel_1
+ 55  78  90	steel_2
+203 160 120	dust_0
+190 126  57	dust_1
+244 185 114	glint_0
+229 142  78	glint_1
+215 190 157	stone_0
+169 149 123	stone_1
+124 107  90	stone_2
+ 86  70  57	stone_3
+246 218 122	gold_0
+221 174  68	gold_1
+168 116  42	gold_2
+255 226 160	accent_0
+255 210 122	accent_1
+240 160  64	accent_2
+216 106  58	accent_3
+200 106 138	accent_4
+232 228 216	accent_5
+110 138 208	accent_6
