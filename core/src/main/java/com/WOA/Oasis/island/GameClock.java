@@ -35,6 +35,21 @@ public class GameClock {
         {1.000f, 0.05f, 0.07f, 0.25f, 0.60f},
     };
 
+    /** 时段（HUD 显示用）。与色调关键帧对应：夜 20:30–05:00，黎明 05:00–07:00，白天 07:00–18:00，黄昏 18:00–20:30。 */
+    public enum Period {
+        NIGHT("Night"), DAWN("Dawn"), DAY("Day"), DUSK("Dusk");
+        public final String label;
+        Period(String label) { this.label = label; }
+    }
+
+    public Period getPeriod() {
+        float p = getProgress();
+        if (p < 0.208f || p >= 0.854f) return Period.NIGHT;
+        if (p < 0.292f) return Period.DAWN;
+        if (p < 0.750f) return Period.DAY;
+        return Period.DUSK;
+    }
+
     public void update(float delta) {
         timeOfDay += delta;
         while (timeOfDay >= DAY_LENGTH_SECONDS) {
@@ -58,9 +73,9 @@ public class GameClock {
     public int getHour() { return (int) (getProgress() * 24f); }
     public int getMinute() { return (int) (getProgress() * 24f * 60f) % 60; }
 
-    /** "Day 3  08:05" */
+    /** "Day 3  08:05  Day" */
     public String format() {
-        return String.format("Day %d  %02d:%02d", day, getHour(), getMinute());
+        return String.format("Day %d  %02d:%02d  %s", day, getHour(), getMinute(), getPeriod().label);
     }
 
     /** 当前色调写入 out（rgb = 色调，a = 暗度 0..1），返回 out。 */

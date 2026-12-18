@@ -11,6 +11,8 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
 import com.WOA.Oasis.island.IslandMap;
+import com.WOA.Oasis.island.MoveAbilities;
+import com.WOA.Oasis.island.YSorted;
 
 /**
  * 玩家：移动、朝向、行走动画、动作前冲反馈。
@@ -19,7 +21,7 @@ import com.WOA.Oasis.island.IslandMap;
  * 去掉了背包/钱包/血量/体力。贴图换成 C 风格 player_c/（16 帧，32x32），待机用各方向第 0 帧。
  * 道具/收藏不挂在 Player 上，由 GameScreen 持有的 ToolBelt / CollectionState 管理。
  */
-public class Player {
+public class Player implements YSorted {
 
     public static final int SIZE = 32;
     /** 脚底碰撞盒（相对贴图左下角） */
@@ -86,9 +88,10 @@ public class Player {
 
     /**
      * 固定步长更新（每次 = 1/60s）。
+     * @param abilities 当前移动能力（深水/悬崖锚点门控，见 IslandMap#isBlocked）
      * @param inputEnabled 面板打开时为 false：不读移动键，原地待机
      */
-    public void update(IslandMap map, boolean inputEnabled) {
+    public void update(IslandMap map, MoveAbilities abilities, boolean inputEnabled) {
         if (actionTimer > 0f) actionTimer = Math.max(0f, actionTimer - STEP);
 
         boolean up = inputEnabled && Gdx.input.isKeyPressed(Input.Keys.W);
@@ -107,6 +110,7 @@ public class Player {
 
         if (moving) {
             float scale = (dx != 0 && dy != 0) ? 0.70710678f : 1f;
+            scale *= map.speedFactorAt(getFootCenterX(), getFootCenterY());   // 浅水减速
             remX += dx * SPEED * scale;
             remY += dy * SPEED * scale;
 
@@ -115,8 +119,8 @@ public class Player {
             remX -= stepX;
             remY -= stepY;
 
-            moveAxis(map, stepX, 0);
-            moveAxis(map, 0, stepY);
+            moveAxis(map, abilities, stepX, 0);
+            moveAxis(map, abilities, 0, stepY);
 
             animTime += STEP;
             currentFrame = animFor(direction).getKeyFrame(animTime);
@@ -129,7 +133,7 @@ public class Player {
     }
 
     /** 逐像素移动，遇到阻挡就停（按轴分开，可贴墙滑动） */
-    private void moveAxis(IslandMap map, int stepX, int stepY) {
+    private void moveAxis(IslandMap map, MoveAbilities abilities, int stepX, int stepY) {
         int sx = Integer.signum(stepX);
         int sy = Integer.signum(stepY);
         int n = Math.abs(stepX) + Math.abs(stepY);
@@ -138,17 +142,24 @@ public class Player {
             int ny = y + sy;
             if (nx < 0 || ny < 0 || nx + width > map.getWidthPx() || ny + height > map.getHeightPx()) return;
             footBox.set(nx + BOX_OFFSET_X, ny, BOX_WIDTH, BOX_HEIGHT);
-            if (map.isBlocked(footBox)) {
+            if (map.isBlocked(footBox, abilities)) {
                 // 若当前就已重叠（如读档落在障碍里），允许走出来，避免卡死
                 footBox.set(x + BOX_OFFSET_X, y, BOX_WIDTH, BOX_HEIGHT);
-                if (!map.isBlocked(footBox)) return;
+                if (!map.isBlocked(footBox, abilities)) return;
             }
             x = nx;
             y = ny;
         }
     }
 
-    public void render(SpriteBatch batch) {
+    /** y 排序基线 = 脚底碰撞盒底边 */
+    @Override
+    public float sortY() {
+        return y;
+    }
+
+    @Override
+    public void draw(SpriteBatch batch) {
         float ox = 0f, oy = 0f;
         if (actionTimer > 0f) {
             // 动作反馈：朝面向方向前冲再回位（半个正弦）
@@ -183,6 +194,15 @@ public class Player {
     public int getY() { return y; }
     public int getWidth() { return width; }
     public int getHeight() { return height; }
+    /** 脚底碰撞盒中心（交互距离、地形速度按它判断） */
+    public float getFootCenterX() { return x + BOX_OFFSET_X + BOX_WIDTH / 2f; }
+    public float getFootCenterY() { return y + BOX_HEIGHT / 2f; }
+
+    /** 脚底碰撞盒（世界像素），写入 out 并返回 */
+    public Rectangle getFootBox(Rectangle out) {
+        return out.set(x + BOX_OFFSET_X, y, BOX_WIDTH, BOX_HEIGHT);
+    }
+
     public float getCenterX() { return x + width / 2f; }
     public float getCenterY() { return y + height / 2f; }
 

@@ -13,8 +13,16 @@ import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.gui.FloatingTexts;
 import com.WOA.Oasis.gui.Hud;
 import com.WOA.Oasis.gui.Pixel;
+import com.WOA.Oasis.interact.Interactable;
+import com.WOA.Oasis.interact.InteractionContext;
+import com.WOA.Oasis.interact.InteractionSystem;
+import com.WOA.Oasis.interact.IslandInteractables;
 import com.WOA.Oasis.island.GameClock;
 import com.WOA.Oasis.island.IslandMap;
+import com.WOA.Oasis.island.IslandRenderer;
+import com.WOA.Oasis.island.MoveAbilities;
+import com.badlogic.gdx.math.Rectangle;
+import java.util.List;
 import com.WOA.Oasis.save.SaveManager;
 import com.WOA.Oasis.tools.ToolBelt;
 import com.WOA.Oasis.tools.ToolType;
@@ -39,6 +47,8 @@ public class GameScreen implements Screen {
     private final Viewport viewport = new ExtendViewport(VIEW_W, VIEW_H, camera);
 
     private final IslandMap map;
+    private final IslandRenderer renderer;
+    private final InteractionSystem interactions;
     private final Player player;
     private final ToolBelt tools = new ToolBelt();
     private final CollectionState collection = new CollectionState();
@@ -46,13 +56,24 @@ public class GameScreen implements Screen {
     private final Hud hud;
 
     private float accumulator = 0f;
+    private final Rectangle tmpBox = new Rectangle();
+
+    /** 交互动作可用的游戏状态 */
+    private final InteractionContext interactionContext = new InteractionContext() {
+        @Override public void message(String text) { hud.showMessage(text); }
+        @Override public ToolBelt tools() { return tools; }
+        @Override public CollectionState collection() { return collection; }
+    };
 
     public GameScreen(MainGame game) {
         this.game = game;
 
-        map = IslandMap.placeholder();
+        map = IslandMap.generate();
+        renderer = new IslandRenderer(map, Pixel.get());
+        interactions = IslandInteractables.build(map);
         player = new Player(map.getSpawnX(), map.getSpawnY());
         hud = new Hud(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        hud.setMap(map);
 
         // 有 collectathon 存档就读；旧农场存档 save.json 不碰
         if (SaveManager.exists()) {
@@ -63,7 +84,19 @@ public class GameScreen implements Screen {
             resetNewGame();
             hud.showMessage("Welcome to the island");
         }
+        // 旧存档（批0 的占位地图）的位置可能落在水里/墙里：回到出生点
+        if (map.isBlocked(player.getFootBox(tmpBox), abilities())) {
+            player.setPosition(map.getSpawnX(), map.getSpawnY(), map);
+        }
         snapCamera();
+    }
+
+    /**
+     * 当前移动能力。批3：按 ToolBelt 返回（潜水装备 → canDive，攀爬绳 → canClimb）；
+     * 批1 恒为 NONE，深水与悬崖锚点不可进入。
+     */
+    private MoveAbilities abilities() {
+        return MoveAbilities.NONE;
     }
 
     /** 新开局状态。批3：金属探测器改为在房子工具棚里拾取，不再开局直接给。 */
@@ -82,8 +115,8 @@ public class GameScreen implements Screen {
         accumulator += Math.min(delta, 0.25f);   // 防止卡顿后一次补太多帧
         while (accumulator >= FIXED_STEP) {
             boolean canMove = !hud.isPanelOpen();
-            player.update(map, canMove);
-            map.update(FIXED_STEP);
+            player.update(map, abilities(), canMove);
+            renderer.update(FIXED_STEP);
             clock.update(FIXED_STEP);
             hud.update(FIXED_STEP);
             FloatingTexts.getInstance().update(FIXED_STEP);
@@ -96,21 +129,26 @@ public class GameScreen implements Screen {
         viewport.apply();
         game.batch.setProjectionMatrix(camera.combined);
         game.batch.begin();
-        map.render(game.batch, camera, Pixel.get());
-        player.render(game.batch);
+        renderer.renderTerrain(game.batch, camera);
+        renderer.renderEntities(game.batch, camera, List.of(player), clock.getDarkness());
         FloatingTexts.getInstance().render(game.batch);
         game.batch.end();
 
+        updateHudWorldInfo();
         hud.render(game.batch, clock, tools, collection);
     }
 
     private void handleInput() {
-        // Esc：先关面板，没有面板时退出
+        // Esc：先关面板/小地图，都没有时退出
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
             if (hud.isPanelOpen()) hud.closePanel();
+            else if (hud.isMinimapVisible()) hud.closeMinimap();
             else Gdx.app.exit();
             return;
         }
+
+        // M 小地图开关
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) hud.toggleMinimap();
 
         // Tab / I：收藏图鉴（背包与图鉴合一，批2 实现内容）
         if (Gdx.input.isKeyJustPressed(Input.Keys.TAB) || Gdx.input.isKeyJustPressed(Input.Keys.I)) {
@@ -151,10 +189,30 @@ public class GameScreen implements Screen {
             }
         }
 
-        // E 交互（批1 接入地图交互点）
+        // E 交互：触发玩家附近最近的交互点
         if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
-            hud.showMessage("Nothing to interact with here");
+            Interactable target = interactions.nearest(player.getFootCenterX(), player.getFootCenterY());
+            if (target == null) {
+                hud.showMessage("Nothing to interact with here");
+            } else {
+                player.playAction();
+                target.trigger(interactionContext);
+            }
         }
+    }
+
+    /** 每帧把头顶交互提示（世界→屏幕坐标）、玩家位置交给 HUD */
+    private void updateHudWorldInfo() {
+        hud.setPlayerWorldPos(player.getFootCenterX(), player.getFootCenterY());
+        Interactable near = hud.isPanelOpen() ? null : interactions.nearest(player.getFootCenterX(), player.getFootCenterY());
+        if (near == null) {
+            hud.setPrompt(null, 0, 0);
+            return;
+        }
+        float scale = Gdx.graphics.getWidth() / viewport.getWorldWidth();
+        float sx = (player.getCenterX() - (camera.position.x - viewport.getWorldWidth() / 2f)) * scale;
+        float sy = (player.getY() + Player.SIZE + 4 - (camera.position.y - viewport.getWorldHeight() / 2f)) * scale;
+        hud.setPrompt(near.getPrompt(), sx, sy);
     }
 
     /** 相机跟随玩家，并限制在地图范围内（地图比视口小时居中）；整数像素对齐 */
@@ -196,6 +254,7 @@ public class GameScreen implements Screen {
     @Override
     public void dispose() {
         player.dispose();
+        renderer.dispose();
         hud.dispose();
     }
 }

@@ -10,6 +10,7 @@ import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.WOA.Oasis.collect.CollectibleCategory;
 import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.island.GameClock;
+import com.WOA.Oasis.island.IslandMap;
 import com.WOA.Oasis.tools.ToolBelt;
 import com.WOA.Oasis.tools.ToolType;
 
@@ -44,6 +45,14 @@ public class Hud {
     private String message;
     private float messageTimer;
 
+    // 交互提示（头顶，屏幕坐标）与小地图
+    private String promptText;
+    private float promptX, promptY;
+    private Minimap minimap;
+    private boolean minimapVisible;
+    private float playerWorldX, playerWorldY;
+    private float uiTime;
+
     public Hud(int screenWidth, int screenHeight) {
         font.setUseIntegerPositions(true);
         resize(screenWidth, screenHeight);
@@ -56,8 +65,31 @@ public class Hud {
     }
 
     public void update(float delta) {
+        uiTime += delta;
         if (messageTimer > 0f) messageTimer -= delta;
     }
+
+    /** 交互提示：text 为 null 则不显示；(screenX, screenY) 是文字底边中点（屏幕像素，y 向上）。 */
+    public void setPrompt(String text, float screenX, float screenY) {
+        promptText = text;
+        promptX = screenX;
+        promptY = screenY;
+    }
+
+    /** 小地图需要地图数据（建一次贴图）；玩家位置每帧更新。 */
+    public void setMap(IslandMap map) {
+        if (minimap != null) minimap.dispose();
+        minimap = new Minimap(map);
+    }
+
+    public void setPlayerWorldPos(float x, float y) {
+        playerWorldX = x;
+        playerWorldY = y;
+    }
+
+    public boolean isMinimapVisible() { return minimapVisible; }
+    public void toggleMinimap() { minimapVisible = !minimapVisible; }
+    public void closeMinimap() { minimapVisible = false; }
 
     /** 底部提示消息（覆盖上一条） */
     public void showMessage(String text) {
@@ -96,6 +128,14 @@ public class Hud {
         // 4) 面板
         if (panel == Panel.COLLECTION) drawCollectionPanel(batch, px, collection);
 
+        // 4b) 小地图（不阻挡移动）
+        if (minimapVisible && minimap != null) {
+            minimap.render(batch, font, px, screenWidth, screenHeight, playerWorldX, playerWorldY, uiTime);
+        }
+
+        // 4c) 头顶交互提示 "E: ..."
+        if (promptText != null) drawPrompt(batch, px);
+
         // 5) 提示消息
         if (message != null && messageTimer > 0f) {
             float a = Math.min(1f, messageTimer / 0.5f);
@@ -107,6 +147,21 @@ public class Hud {
 
         batch.setColor(Color.WHITE);
         batch.end();
+    }
+
+    private void drawPrompt(SpriteBatch batch, Texture px) {
+        String text = "E: " + promptText;
+        layout.setText(font, text);
+        float w = layout.width + 12f, h = layout.height + 10f;
+        float x = Math.max(8f, Math.min(screenWidth - w - 8f, snap(promptX - w / 2f)));
+        float y = Math.max(SLOT_SIZE + 80f, Math.min(screenHeight - h - 8f, snap(promptY)));
+        batch.setColor(0.08f, 0.07f, 0.10f, 0.85f);
+        batch.draw(px, x, y, w, h);
+        batch.setColor(1f, 0.82f, 0.48f, 1f);
+        batch.draw(px, x, y, w, 2f);   // 底部橙黄警示线
+        batch.setColor(Color.WHITE);
+        font.setColor(Color.WHITE);
+        font.draw(batch, text, x + 6f, y + h - 5f);
     }
 
     private void drawToolbar(SpriteBatch batch, Texture px, ToolBelt tools) {
@@ -171,6 +226,7 @@ public class Hud {
     }
 
     public void dispose() {
+        if (minimap != null) minimap.dispose();
         font.dispose();
     }
 }

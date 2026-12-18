@@ -1,0 +1,311 @@
+package com.WOA.Oasis.island;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.utils.Array;
+
+import java.util.EnumMap;
+import java.util.List;
+
+/**
+ * 岛屿渲染（占位级美术，批6 换正式瓦片）：
+ * 地形 = 色块 + 按格哈希的细微明暗/斑点；水面 = 随时间变化的颜色 + 波纹高光 + 与陆地交界处的泡沫边；
+ * 实体（树、建筑、装饰、玩家）统一按 y 排序绘制，玩家能走到树后/房后被遮挡。
+ * 树/房子/装饰复用 trees_c / buildings_c 贴图，塔、沉船、工具棚、电台天线是色块拼的占位。
+ */
+public class IslandRenderer {
+
+    private static final int T = IslandMap.TILE;
+    private static final Color TMP = new Color();
+
+    private final IslandMap map;
+    private final Texture pixel;
+    private final Array<Texture> textures = new Array<>();
+    private final EnumMap<PropType, Texture> propTex = new EnumMap<>(PropType.class);
+    private final Texture houseDay;
+    private final Texture houseNight;
+    private float time;
+
+    public IslandRenderer(IslandMap map, Texture pixel) {
+        this.map = map;
+        this.pixel = pixel;
+        propTex.put(PropType.PALM, load("trees_c/coconuttree.png"));
+        propTex.put(PropType.MANGO, load("trees_c/mangotree.png"));
+        propTex.put(PropType.CRATE, load("buildings_c/crate.png"));
+        propTex.put(PropType.BARREL, load("buildings_c/barrel.png"));
+        propTex.put(PropType.SACKS, load("buildings_c/sacks.png"));
+        propTex.put(PropType.BUCKET, load("buildings_c/bucket.png"));
+        propTex.put(PropType.WOODPILE, load("buildings_c/woodpile.png"));
+        houseDay = load("buildings_c/house_day.png");     // 白天：窗户不亮
+        houseNight = load("buildings_c/house.png");       // 夜里：窗户亮灯
+    }
+
+    private Texture load(String path) {
+        Texture t = new Texture(Gdx.files.internal(path));
+        t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        textures.add(t);
+        return t;
+    }
+
+    public void update(float delta) {
+        time += delta;
+    }
+
+    // ===================== 地形 =====================
+    public void renderTerrain(SpriteBatch batch, OrthographicCamera cam) {
+        int x0 = Math.max(0, IslandMap.toTile(cam.position.x - cam.viewportWidth * cam.zoom / 2f));
+        int y0 = Math.max(0, IslandMap.toTile(cam.position.y - cam.viewportHeight * cam.zoom / 2f));
+        int x1 = Math.min(IslandMap.WIDTH - 1, IslandMap.toTile(cam.position.x + cam.viewportWidth * cam.zoom / 2f));
+        int y1 = Math.min(IslandMap.HEIGHT - 1, IslandMap.toTile(cam.position.y + cam.viewportHeight * cam.zoom / 2f));
+
+        for (int ty = y0; ty <= y1; ty++) {
+            for (int tx = x0; tx <= x1; tx++) {
+                drawTile(batch, tx, ty, map.tileAt(tx, ty));
+            }
+        }
+        // 泡沫边与水面高光画在所有地形之上（只在水格内部，不会盖住陆地）
+        for (int ty = y0; ty <= y1; ty++) {
+            for (int tx = x0; tx <= x1; tx++) {
+                if (map.tileAt(tx, ty).isWater()) drawWaterDetail(batch, tx, ty);
+            }
+        }
+        batch.setColor(Color.WHITE);
+    }
+
+    private static float hash(int x, int y, int salt) {
+        int h = x * 374761393 + y * 668265263 + salt * 1274126177;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        h ^= h >>> 16;
+        return (h & 0xFFFF) / 65535f;
+    }
+
+    private void rect(SpriteBatch b, float x, float y, float w, float h) {
+        b.draw(pixel, x, y, w, h);
+    }
+
+    private void rect(SpriteBatch b, int rgba, float x, float y, float w, float h) {
+        b.setColor(TMP.set(rgba));
+        b.draw(pixel, x, y, w, h);
+    }
+
+    private void drawTile(SpriteBatch b, int tx, int ty, TileType t) {
+        float px = tx * T, py = ty * T;
+        float v = 1f + (hash(tx, ty, 1) - 0.5f) * 0.07f;   // 细微明暗，打破棋盘感
+        switch (t) {
+            case DEEP_WATER, SHALLOW_WATER -> {
+                // 水面颜色：基础色随时间/位置缓慢起伏
+                float wave = MathUtils.sin(time * 1.2f + tx * 0.45f + ty * 0.30f) * 0.04f
+                           + MathUtils.sin(time * 0.7f - tx * 0.20f + ty * 0.55f) * 0.03f;
+                TMP.set(t.rgba);
+                b.setColor(MathUtils.clamp(TMP.r + wave, 0, 1), MathUtils.clamp(TMP.g + wave, 0, 1),
+                        MathUtils.clamp(TMP.b + wave * 1.3f, 0, 1), 1f);
+                rect(b, px, py, T, T);
+                if (t == TileType.SHALLOW_WATER) {   // 浅水能看见沙底
+                    b.setColor(0.94f, 0.84f, 0.56f, 0.16f + 0.05f * MathUtils.sin(time + tx));
+                    rect(b, px, py, T, T);
+                }
+            }
+            case SAND -> {
+                shaded(b, t, v, px, py);
+                if (hash(tx, ty, 2) < 0.18f) rect(b, 0xD9B96EFF, px + hash(tx, ty, 3) * 12, py + hash(tx, ty, 4) * 12, 2, 1);
+            }
+            case GRASS, PLATEAU -> {
+                shaded(b, t, v, px, py);
+                if (hash(tx, ty, 2) < 0.35f) {
+                    int tuft = t == TileType.GRASS ? 0x4C9540FF : 0x73A84AFF;
+                    float tx2 = px + 2 + hash(tx, ty, 3) * 10, ty2 = py + 2 + hash(tx, ty, 4) * 9;
+                    rect(b, tuft, tx2, ty2, 1, 3);
+                    rect(b, tuft, tx2 + 2, ty2, 1, 2);
+                }
+            }
+            case JUNGLE -> {
+                shaded(b, t, v, px, py);
+                rect(b, 0x1F5A2DFF, px, py, T, 4);                         // 根部阴影
+                rect(b, 0x3F8E43FF, px + 1 + hash(tx, ty, 3) * 3, py + 7, 6, 5);   // 树冠亮斑
+                rect(b, 0x3F8E43FF, px + 8 + hash(tx, ty, 4) * 3, py + 3, 5, 5);
+                rect(b, 0x58AA4FFF, px + 3 + hash(tx, ty, 3) * 3, py + 10, 3, 2);
+            }
+            case CLIFF, CLIFF_ANCHOR -> {
+                shaded(b, t, v, px, py);
+                boolean southOpen = map.tileAt(tx, ty - 1) != TileType.CLIFF && map.tileAt(tx, ty - 1) != TileType.CLIFF_ANCHOR;
+                boolean northOpen = map.tileAt(tx, ty + 1) != TileType.CLIFF && map.tileAt(tx, ty + 1) != TileType.CLIFF_ANCHOR;
+                rect(b, 0x6A5A4CFF, px, py + 6, T, 1);                       // 岩层纹
+                rect(b, 0x6A5A4CFF, px + 5, py + 11, T - 5, 1);
+                if (northOpen) rect(b, 0xA8977FFF, px, py + T - 3, T, 3);   // 崖顶高光
+                if (southOpen) rect(b, 0x4E4137FF, px, py, T, 5);           // 崖脚阴影
+                if (t == TileType.CLIFF_ANCHOR) {                           // 橙色警示条 + 铁环
+                    int stripe = ((int) (time * 2f) & 1) == 0 ? 0xF0A030FF : 0xFFE08AFF;
+                    rect(b, stripe, px + 2, py + 4, T - 4, 2);
+                    rect(b, 0x30302CFF, px + 6, py + 8, 4, 4);
+                    rect(b, 0x8A8A84FF, px + 7, py + 9, 2, 2);
+                }
+            }
+            case ROCK -> {
+                shaded(b, t, v, px, py);
+                rect(b, 0x9A9DA6FF, px + 2, py + 8, 7, 5);
+                rect(b, 0x5E616AFF, px, py, T, 3);
+            }
+            case PATH -> {
+                shaded(b, t, v, px, py);
+                if (hash(tx, ty, 2) < 0.25f) rect(b, 0xB89158FF, px + hash(tx, ty, 3) * 12, py + hash(tx, ty, 4) * 12, 2, 2);
+            }
+            case FLOOR -> {
+                shaded(b, t, v, px, py);
+                if (((tx + ty) & 1) == 0) rect(b, 0x9C9B92FF, px, py, T, T);
+                rect(b, 0x8C8B84FF, px, py, T, 1);
+            }
+            case WALL -> {
+                shaded(b, t, v, px, py);
+                rect(b, 0x7A7075FF, px, py + T - 4, T, 4);                  // 墙顶
+                rect(b, 0x433D41FF, px, py, T, 3);
+                if (hash(tx, ty, 2) < 0.3f) rect(b, 0x6D6F63FF, px + 3, py + 5, 5, 4);   // 青苔
+            }
+            case CAVE_ENTRANCE -> {
+                rect(b, t.rgba, px, py, T, T);
+                rect(b, 0x1C1A24FF, px, py + T - 3, T, 3);
+            }
+        }
+    }
+
+    private void shaded(SpriteBatch b, TileType t, float v, float px, float py) {
+        TMP.set(t.rgba);
+        b.setColor(MathUtils.clamp(TMP.r * v, 0, 1), MathUtils.clamp(TMP.g * v, 0, 1), MathUtils.clamp(TMP.b * v, 0, 1), 1f);
+        rect(b, px, py, T, T);
+    }
+
+    /** 波纹高光 + 与陆地相邻侧的泡沫边（来回涌动）。 */
+    private void drawWaterDetail(SpriteBatch b, int tx, int ty) {
+        float px = tx * T, py = ty * T;
+        // 波纹：每格按哈希错开相位，周期性出现一小段亮线
+        float phase = time * 0.9f + hash(tx, ty, 6) * 6.283f;
+        float s = MathUtils.sin(phase);
+        if (s > 0.82f && hash(tx, ty, 7) < 0.5f) {
+            b.setColor(1f, 1f, 1f, (s - 0.82f) * 3f);
+            rect(b, px + 3 + hash(tx, ty, 8) * 5, py + 4 + hash(tx, ty, 9) * 8, 6, 1);
+        }
+        // 泡沫：水格某一边是陆地就沿这条边画一条涌动的白边
+        float surge = 1.5f + 1.5f * MathUtils.sin(time * 2.0f + tx * 0.3f + ty * 0.3f);
+        float a = 0.55f + 0.25f * MathUtils.sin(time * 2.0f + tx * 0.3f + ty * 0.3f);
+        b.setColor(1f, 1f, 1f, a);
+        if (isLand(tx, ty + 1)) rect(b, px, py + T - 2 - surge, T, 2 + surge * 0.5f);
+        if (isLand(tx, ty - 1)) rect(b, px, py + 0, T, 2 + surge * 0.5f);
+        if (isLand(tx - 1, ty)) rect(b, px, py, 2 + surge * 0.5f, T);
+        if (isLand(tx + 1, ty)) rect(b, px + T - 2 - surge, py, 2 + surge * 0.5f, T);
+    }
+
+    private boolean isLand(int tx, int ty) {
+        return map.inBounds(tx, ty) && !map.tileAt(tx, ty).isWater();
+    }
+
+    // ===================== 实体（y 排序）=====================
+    /**
+     * 画所有实体并与 extras（玩家等）按 y 排序合并：sortY 大的（更靠北）先画。
+     * @param darkness 当前暗度，夜里房子换成亮灯贴图
+     */
+    public void renderEntities(SpriteBatch batch, OrthographicCamera cam, List<? extends YSorted> extras, float darkness) {
+        float left = cam.position.x - cam.viewportWidth * cam.zoom / 2f - 96f;
+        float right = cam.position.x + cam.viewportWidth * cam.zoom / 2f + 96f;
+        float bottom = cam.position.y - cam.viewportHeight * cam.zoom / 2f - 160f;   // 高物体（塔）底边可在屏幕外
+        float top = cam.position.y + cam.viewportHeight * cam.zoom / 2f + 96f;
+
+        List<Prop> props = map.getProps();   // 已按 ty 降序
+        int ei = 0;
+        // extras 需要按 sortY 降序；调用方通常只有 1~2 个，这里用简单选择
+        Array<YSorted> pending = new Array<>(extras.size());
+        for (YSorted e : extras) pending.add(e);
+        pending.sort((a, c) -> Float.compare(c.sortY(), a.sortY()));
+
+        for (Prop p : props) {
+            while (ei < pending.size && pending.get(ei).sortY() >= p.sortY()) {
+                pending.get(ei++).draw(batch);
+            }
+            float px = p.tx * T, py = p.ty * T;
+            if (px < left || px > right || py < bottom || py > top) continue;
+            drawProp(batch, p, darkness);
+        }
+        while (ei < pending.size) pending.get(ei++).draw(batch);
+        batch.setColor(Color.WHITE);
+    }
+
+    private void drawProp(SpriteBatch b, Prop p, float darkness) {
+        float px = p.tx * T, py = p.ty * T;
+        b.setColor(Color.WHITE);
+        switch (p.type) {
+            case PALM, MANGO -> {
+                Texture t = propTex.get(p.type);
+                b.draw(t, px + T / 2f - t.getWidth() / 2f, py);   // 树干居中在占位格，底边与格底对齐
+            }
+            case HOUSE -> b.draw(darkness > 0.15f ? houseNight : houseDay, px, py);
+            case CRATE, BARREL, SACKS, BUCKET, WOODPILE -> b.draw(propTex.get(p.type), px, py);
+            case SHED -> drawShed(b, px, py);
+            case WATCHTOWER -> drawTower(b, px, py);
+            case SHIPWRECK -> drawWreck(b, px, py);
+            case RADIO_MAST -> drawMast(b, px, py);
+        }
+        b.setColor(Color.WHITE);
+    }
+
+    /** 工具棚占位：48x32 木棚 + 斜顶 + 门 + 橙黄警示牌（1990s 工业风）。 */
+    private void drawShed(SpriteBatch b, float x, float y) {
+        rect(b, 0x7A5736FF, x, y, 48, 28);                 // 墙
+        rect(b, 0x5E4129FF, x, y, 48, 3);
+        for (int i = 1; i < 6; i++) rect(b, 0x6A4A30FF, x + i * 8, y + 3, 1, 25);   // 木板缝
+        rect(b, 0x3A2A1CFF, x + 18, y, 12, 18);            // 门
+        rect(b, 0xB8B2A2FF, x + 20, y + 2, 8, 1);
+        rect(b, 0x8C4A2EFF, x - 3, y + 26, 54, 8);         // 屋顶
+        rect(b, 0xA85C38FF, x - 3, y + 31, 54, 3);
+        rect(b, 0xF2B233FF, x + 36, y + 10, 8, 8);         // 警示牌
+        rect(b, 0x2B2B2BFF, x + 36, y + 13, 8, 2);
+    }
+
+    /** 瞭望塔占位：石基 + 四根木柱 + 平台 + 尖顶，约 3x7 格高。 */
+    private void drawTower(SpriteBatch b, float x, float y) {
+        rect(b, 0x7D7A74FF, x, y, 48, 14);                 // 石基
+        rect(b, 0x5C5A55FF, x, y, 48, 3);
+        rect(b, 0x6B4D32FF, x + 6, y + 14, 4, 46);         // 柱
+        rect(b, 0x6B4D32FF, x + 38, y + 14, 4, 46);
+        rect(b, 0x55391FFF, x + 10, y + 20, 28, 3);        // 横梁
+        rect(b, 0x55391FFF, x + 10, y + 38, 28, 3);
+        rect(b, 0x8A6540FF, x - 4, y + 58, 56, 6);         // 平台
+        rect(b, 0x6B4D32FF, x - 4, y + 64, 56, 2);
+        rect(b, 0x9A3F2AFF, x + 2, y + 78, 44, 6);         // 屋顶
+        rect(b, 0x7C2F20FF, x + 10, y + 84, 28, 6);
+        rect(b, 0x6B4D32FF, x + 4, y + 66, 3, 12);
+        rect(b, 0x6B4D32FF, x + 41, y + 66, 3, 12);
+        rect(b, 0xF2B233FF, x + 20, y + 14, 8, 6);         // 木箱位置标记（崖顶宝箱，批4）
+    }
+
+    /** 沉船占位：倾斜的船体 + 折断桅杆，96x48，半没在水里。 */
+    private void drawWreck(SpriteBatch b, float x, float y) {
+        float bob = MathUtils.sin(time * 1.1f) * 0.8f;
+        rect(b, 0x4A3322FF, x + 2, y + 4 + bob, 92, 14);
+        rect(b, 0x6B4A2EFF, x + 6, y + 14 + bob, 84, 14);
+        rect(b, 0x8A6240FF, x + 10, y + 26 + bob, 70, 4);
+        for (int i = 0; i < 8; i++) rect(b, 0x4A3322FF, x + 12 + i * 10, y + 15 + bob, 1, 12);   // 肋板
+        rect(b, 0x3A2818FF, x + 60, y + 28 + bob, 30, 6);  // 翘起的船尾残骸
+        rect(b, 0x5A4028FF, x + 40, y + 28 + bob, 4, 22);  // 折断桅杆
+        rect(b, 0xC9C2AEFF, x + 44, y + 40 + bob, 10, 6);  // 破帆
+        b.setColor(1f, 1f, 1f, 0.5f);
+        rect(b, x, y + 2, 96, 2);                          // 船身周围的水线
+    }
+
+    /** 电台天线占位：橙白相间的格构桅杆（警示色），约 1x4 格高。 */
+    private void drawMast(SpriteBatch b, float x, float y) {
+        rect(b, 0x6F6D66FF, x + 2, y, 12, 4);
+        for (int i = 0; i < 6; i++) {
+            rect(b, (i & 1) == 0 ? 0xF07A2AFF : 0xF2F0E6FF, x + 6, y + 4 + i * 8, 4, 8);
+        }
+        rect(b, 0xD9D6CAFF, x + 1, y + 40, 14, 2);
+        rect(b, 0xD9D6CAFF, x + 3, y + 48, 10, 2);
+        rect(b, 0xE04030FF, x + 6, y + 52, 4, 4);
+    }
+
+    public void dispose() {
+        for (Texture t : textures) t.dispose();
+        textures.clear();
+    }
+}
