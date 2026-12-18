@@ -22,8 +22,17 @@ public enum TileType {
     /** 混凝土地面（废弃建筑区、电台站内） */
     FLOOR(0xAAA9A0FF, true),
     WALL(0x5B5458FF, false),
-    /** 洞穴入口（进入内景在批4；本批只做交互提示）。 */
-    CAVE_ENTRANCE(0x0B0A10FF, false);
+    /** 洞穴入口（岛上的黑洞口；本身不可走，站在门前按 E 经传送点进入洞穴内景，头灯门控）。 */
+    CAVE_ENTRANCE(0x0B0A10FF, false),
+    // —— 内景（批3）——
+    /** 洞穴内景地面 */
+    CAVE_FLOOR(0x4A4250FF, true),
+    /** 沉船甲板/舱室地板（水下） */
+    DECK(0x6B5238FF, true),
+    /** 沉船暗舱地板：漆黑，需要头灯才能进入（门控 LIGHT，见 IslandMap#isWalkable） */
+    DARK_DECK(0x3A2C20FF, false),
+    /** 沉船船壳/舱壁 */
+    HULL(0x3B2A1CFF, false);
 
     public final int rgba;
     public final boolean walkable;

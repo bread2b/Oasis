@@ -12,7 +12,8 @@ import com.WOA.Oasis.island.TileType;
 
 /**
  * 小地图：每格 1 像素的岛屿轮廓贴图（启动时一次性生成），放大 3 倍画在屏幕右上角；
- * 叠加主要地标的字母点（H 房子 S 工具棚 A 锚点 T 瞭望塔 W 沉船 C 洞穴 R 电台）与闪烁的玩家点。
+ * 叠加主要地标的字母点（H 房子 S 工具棚 A 锚点 T 瞭望塔 W 沉船 C 洞穴 R 电台）与闪烁的玩家点；
+ * 批3：拍齐 3 张线索照片后在电台站里加一个闪烁的 V（宝库）。
  */
 public class Minimap {
 
@@ -24,15 +25,16 @@ public class Minimap {
 
     public Minimap(IslandMap map) {
         this.map = map;
-        Pixmap pm = new Pixmap(IslandMap.WIDTH, IslandMap.HEIGHT, Pixmap.Format.RGBA8888);
+        int mw = map.getWidthTiles(), mh = map.getHeightTiles();
+        Pixmap pm = new Pixmap(mw, mh, Pixmap.Format.RGBA8888);
         Color c = new Color();
-        for (int x = 0; x < IslandMap.WIDTH; x++) {
-            for (int y = 0; y < IslandMap.HEIGHT; y++) {
+        for (int x = 0; x < mw; x++) {
+            for (int y = 0; y < mh; y++) {
                 TileType t = map.tileAt(x, y);
                 c.set(t.rgba);
                 if (t == TileType.CLIFF_ANCHOR) c.set(0xF0A030FF);
                 pm.setColor(c);
-                pm.drawPixel(x, IslandMap.HEIGHT - 1 - y);   // Pixmap 原点在左上，地图原点在左下
+                pm.drawPixel(x, mh - 1 - y);   // Pixmap 原点在左上，地图原点在左下
             }
         }
         texture = new Texture(pm);
@@ -41,8 +43,8 @@ public class Minimap {
     }
 
     public void render(SpriteBatch batch, BitmapFont font, Texture px, int screenW, int screenH,
-                       float playerX, float playerY, float time) {
-        float w = IslandMap.WIDTH * SCALE, h = IslandMap.HEIGHT * SCALE;
+                       float playerX, float playerY, float time, boolean vaultRevealed) {
+        float w = map.getWidthTiles() * SCALE, h = map.getHeightTiles() * SCALE;
         float x0 = screenW - w - MARGIN, y0 = screenH - h - MARGIN - 44;   // 让出左上角以外的位置，不压时钟
 
         batch.setColor(0f, 0f, 0f, 0.65f);
@@ -60,6 +62,21 @@ public class Minimap {
             batch.setColor(1f, 0.85f, 0.2f, 1f);
             batch.draw(px, lx - 2, ly - 2, 4, 4);
             font.draw(batch, String.valueOf(l.letter), lx + 4, ly + 12);
+        }
+
+        // 宝库（3 张线索照片拍齐后）：闪烁的 V
+        com.badlogic.gdx.math.GridPoint2 vault = map.marker("vault");
+        if (vaultRevealed && vault != null) {
+            float vx = x0 + (vault.x + 0.5f) * SCALE, vy = y0 + (vault.y + 0.5f) * SCALE;
+            boolean blink = ((int) (time * 2f) & 1) == 0;
+            batch.setColor(0.1f, 0.1f, 0.1f, 1f);
+            batch.draw(px, vx - 4, vy - 4, 8, 8);
+            batch.setColor(blink ? 1f : 0.6f, blink ? 0.3f : 0.2f, 0.2f, 1f);
+            batch.draw(px, vx - 3, vy - 3, 6, 6);
+            batch.setColor(Color.WHITE);
+            font.setColor(1f, 0.5f, 0.4f, 1f);
+            font.draw(batch, "V", vx - 14, vy + 12);
+            font.setColor(Color.WHITE);
         }
 
         // 玩家：红白闪烁

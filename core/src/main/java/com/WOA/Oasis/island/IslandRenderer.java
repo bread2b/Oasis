@@ -5,9 +5,12 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.List;
 
@@ -16,19 +19,29 @@ import java.util.List;
  * 地形 = 色块 + 按格哈希的细微明暗/斑点；水面 = 随时间变化的颜色 + 波纹高光 + 与陆地交界处的泡沫边；
  * 实体（树、建筑、装饰、玩家）统一按 y 排序绘制，玩家能走到树后/房后被遮挡。
  * 树/房子/装饰复用 trees_c / buildings_c 贴图，塔、沉船、工具棚、电台天线是色块拼的占位。
+ *
+ * 批3：可切换当前场景（{@link #setMap}，主岛/沉船舱室/洞穴共用一个渲染器）；内景地形（洞穴地面、甲板、
+ * 暗舱、船壳）；道具链的世界变化（{@link #setDecor}：挖开的坑、固定在锚点上的绳子、显形的宝库舱门、
+ * 壁画/铭牌/暗舱宝箱）。暗舱地板在头灯没开时画成全黑（看不见里面）。
  */
 public class IslandRenderer {
 
     private static final int T = IslandMap.TILE;
     private static final Color TMP = new Color();
 
-    private final IslandMap map;
+    private IslandMap map;
     private final Texture pixel;
     private final Array<Texture> textures = new Array<>();
     private final EnumMap<PropType, Texture> propTex = new EnumMap<>(PropType.class);
     private final Texture houseDay;
     private final Texture houseNight;
     private float time;
+
+    // —— 道具链的世界状态（GameScreen 每帧设置）——
+    private boolean lampOn;
+    private boolean ropeFixed;
+    private boolean vaultRevealed;
+    private final List<GridPoint2> holes = new ArrayList<>();
 
     public IslandRenderer(IslandMap map, Texture pixel) {
         this.map = map;
@@ -55,12 +68,34 @@ public class IslandRenderer {
         time += delta;
     }
 
+    public float getTime() { return time; }
+
+    /** 切换要画的场景（进出沉船/洞穴时） */
+    public void setMap(IslandMap map) {
+        this.map = map;
+    }
+
+    /**
+     * 道具链相关的世界状态。
+     * @param lampOn 头灯开着（暗舱可见）
+     * @param ropeFixed 绳子已固定在悬崖锚点上（第一次攀爬后）
+     * @param vaultRevealed 3 张线索照片拍齐，宝库舱门显形
+     * @param dugTiles 当前场景里已挖开的埋藏点（格坐标）
+     */
+    public void setDecor(boolean lampOn, boolean ropeFixed, boolean vaultRevealed, Collection<GridPoint2> dugTiles) {
+        this.lampOn = lampOn;
+        this.ropeFixed = ropeFixed;
+        this.vaultRevealed = vaultRevealed;
+        holes.clear();
+        holes.addAll(dugTiles);
+    }
+
     // ===================== 地形 =====================
     public void renderTerrain(SpriteBatch batch, OrthographicCamera cam) {
         int x0 = Math.max(0, IslandMap.toTile(cam.position.x - cam.viewportWidth * cam.zoom / 2f));
         int y0 = Math.max(0, IslandMap.toTile(cam.position.y - cam.viewportHeight * cam.zoom / 2f));
-        int x1 = Math.min(IslandMap.WIDTH - 1, IslandMap.toTile(cam.position.x + cam.viewportWidth * cam.zoom / 2f));
-        int y1 = Math.min(IslandMap.HEIGHT - 1, IslandMap.toTile(cam.position.y + cam.viewportHeight * cam.zoom / 2f));
+        int x1 = Math.min(map.getWidthTiles() - 1, IslandMap.toTile(cam.position.x + cam.viewportWidth * cam.zoom / 2f));
+        int y1 = Math.min(map.getHeightTiles() - 1, IslandMap.toTile(cam.position.y + cam.viewportHeight * cam.zoom / 2f));
 
         for (int ty = y0; ty <= y1; ty++) {
             for (int tx = x0; tx <= x1; tx++) {
@@ -168,7 +203,104 @@ public class IslandRenderer {
                 rect(b, t.rgba, px, py, T, T);
                 rect(b, 0x1C1A24FF, px, py + T - 3, T, 3);
             }
+            case CAVE_FLOOR -> {
+                shaded(b, t, v, px, py);
+                if (hash(tx, ty, 2) < 0.30f) rect(b, 0x3A3340FF, px + hash(tx, ty, 3) * 11, py + hash(tx, ty, 4) * 11, 3, 2);
+                if (hash(tx, ty, 5) < 0.06f) rect(b, 0x7FD6C8FF, px + 6, py + 7, 2, 2);   // 发光矿点
+                if (map.tileAt(tx, ty + 1) == TileType.ROCK) rect(b, 0x2A2530FF, px, py + T - 4, T, 4);   // 岩壁投影
+            }
+            case DECK -> {
+                shaded(b, t, v, px, py);
+                rect(b, 0x5A432EFF, px, py + 5, T, 1);   // 木板缝
+                rect(b, 0x5A432EFF, px, py + 11, T, 1);
+                if (hash(tx, ty, 2) < 0.2f) rect(b, 0x4F7A62FF, px + hash(tx, ty, 3) * 10, py + 1, 4, 3);   // 海藻
+            }
+            case DARK_DECK -> {
+                if (!lampOn) {
+                    rect(b, 0x020304FF, px, py, T, T);   // 没开头灯：漆黑一片，看不见里面
+                } else {
+                    shaded(b, t, v, px, py);
+                    rect(b, 0x2C2118FF, px, py + 5, T, 1);
+                    rect(b, 0x2C2118FF, px, py + 11, T, 1);
+                }
+            }
+            case HULL -> {
+                shaded(b, t, v, px, py);
+                rect(b, 0x2E2015FF, px, py, T, 2);
+                for (int i = 0; i < 2; i++) rect(b, 0x5A4129FF, px + 3 + i * 8, py + 6, 2, 2);   // 铆钉
+                if (map.tileAt(tx, ty - 1) != TileType.HULL) rect(b, 0x22170EFF, px, py, T, 4);
+            }
         }
+    }
+
+    // ===================== 道具链的世界变化 =====================
+    /** 在地形之后、实体之前调用：挖开的坑、锚点上的绳子、宝库舱门、壁画/铭牌/暗舱宝箱、水下气泡。 */
+    public void renderDecor(SpriteBatch b) {
+        for (GridPoint2 h : holes) {
+            float x = h.x * T, y = h.y * T;
+            rect(b, 0xB89A5EFF, x + 1, y + 2, 14, 10);   // 翻出的土
+            rect(b, 0x5A4528FF, x + 3, y + 4, 10, 6);    // 坑
+            rect(b, 0x3B2C18FF, x + 4, y + 5, 8, 3);
+        }
+        GridPoint2 top = map.marker("climb_top"), base = map.marker("climb_base");
+        if (ropeFixed && top != null && base != null) {
+            float rx = top.x * T + 7;
+            float y0 = base.y * T + 10, y1 = top.y * T + 6;
+            rect(b, 0x30302CFF, rx - 3, y1, 8, 3);            // 顶部铁环
+            for (float y = y0; y < y1; y += 4) {              // 绳子：两色交替的麻绳
+                rect(b, ((int) (y / 4) & 1) == 0 ? 0xD8B878FF : 0xB8955AFF, rx + (((int) (y / 8) & 1) == 0 ? 0 : 1), y, 2, 4);
+            }
+            rect(b, 0xC9A76AFF, rx - 4, y0 - 4, 10, 4);      // 底部绳圈
+        }
+        GridPoint2 vault = map.marker("vault");
+        if (vaultRevealed && vault != null) {
+            float x = vault.x * T, y = vault.y * T;
+            float pulse = 0.5f + 0.5f * MathUtils.sin(time * 4f);
+            rect(b, 0x4A4C52FF, x, y, T, T);
+            rect(b, 0x6E7078FF, x + 2, y + 2, 12, 12);
+            for (int i = 0; i < 3; i++) rect(b, 0xF2B233FF, x + 2 + i * 5, y + 2, 2, 12);   // 警示条
+            b.setColor(1f, 0.85f, 0.3f, 0.25f + 0.35f * pulse);
+            rect(b, x - 2, y - 2, T + 4, 2);
+            rect(b, x - 2, y + T, T + 4, 2);
+            rect(b, x - 2, y, 2, T);
+            rect(b, x + T, y, 2, T);
+        }
+        GridPoint2 mural = map.marker("mural");
+        if (mural != null) {
+            float x = mural.x * T - T, y = mural.y * T;   // 壁画横跨 3 格
+            rect(b, 0x6A5C52FF, x + 2, y + 2, 3 * T - 4, T - 3);
+            rect(b, 0xC0643AFF, x + 6, y + 4, 3, 8);       // 塔
+            rect(b, 0xC0643AFF, x + 4, y + 11, 7, 2);
+            rect(b, 0xD9A04AFF, x + 18, y + 5, 10, 3);     // 船
+            rect(b, 0xD9A04AFF, x + 22, y + 8, 2, 5);
+            rect(b, 0xE8D8B0FF, x + 36, y + 5, 6, 6);      // 螺旋/太阳
+            rect(b, 0x6A5C52FF, x + 38, y + 7, 2, 2);
+        }
+        GridPoint2 plate = map.marker("nameplate");
+        if (plate != null) {
+            float x = plate.x * T, y = plate.y * T;
+            rect(b, 0x7A5A2AFF, x + 1, y + 3, 14, 9);
+            rect(b, 0xC9A24AFF, x + 2, y + 4, 12, 7);
+            rect(b, 0x7A5A2AFF, x + 4, y + 7, 8, 1);       // 刻字
+            rect(b, 0x7A5A2AFF, x + 4, y + 5, 6, 1);
+        }
+        GridPoint2 chest = map.marker("dark_chest");
+        if (chest != null && lampOn) {
+            float x = chest.x * T, y = chest.y * T;
+            rect(b, 0x4A3018FF, x + 1, y + 1, 14, 11);
+            rect(b, 0x6B4A2EFF, x + 2, y + 2, 12, 6);
+            rect(b, 0xC9A24AFF, x + 7, y + 6, 2, 3);       // 锁扣
+        }
+        if (map.isUnderwater()) {   // 水下：缓缓上升的气泡
+            for (int i = 0; i < 18; i++) {
+                float bx = hash(i, 3, 11) * map.getWidthPx();
+                float speed = 12f + hash(i, 4, 12) * 18f;
+                float by = (hash(i, 5, 13) * map.getHeightPx() + time * speed) % map.getHeightPx();
+                b.setColor(0.8f, 0.95f, 1f, 0.35f);
+                rect(b, bx + MathUtils.sin(time * 2f + i) * 2f, by, 2, 2);
+            }
+        }
+        b.setColor(Color.WHITE);
     }
 
     private void shaded(SpriteBatch b, TileType t, float v, float px, float py) {

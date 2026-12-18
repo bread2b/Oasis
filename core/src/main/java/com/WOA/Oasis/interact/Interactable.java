@@ -1,5 +1,6 @@
 package com.WOA.Oasis.interact;
 
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -24,6 +25,8 @@ public final class Interactable {
     private Supplier<String> prompt;
     private Action action;
     private boolean enabled = true;
+    /** 额外的启用条件（随游戏状态变化，例如“有头灯才看得见暗舱宝箱”）；null = 无条件 */
+    private BooleanSupplier enabledWhen;
 
     public Interactable(String id, float x, float y, float radius, String prompt, Action action) {
         this(id, x, y, radius, () -> prompt, action);
@@ -41,8 +44,9 @@ public final class Interactable {
     public String getPrompt() { return prompt.get(); }
     public Interactable setPrompt(Supplier<String> prompt) { this.prompt = prompt; return this; }
     public Interactable setAction(Action action) { this.action = action; return this; }
-    public boolean isEnabled() { return enabled; }
+    public boolean isEnabled() { return enabled && (enabledWhen == null || enabledWhen.getAsBoolean()); }
     public Interactable setEnabled(boolean enabled) { this.enabled = enabled; return this; }
+    public Interactable setEnabledWhen(BooleanSupplier condition) { this.enabledWhen = condition; return this; }
 
     public boolean contains(float px, float py) {
         float dx = px - x, dy = py - y;
@@ -55,6 +59,6 @@ public final class Interactable {
     }
 
     public void trigger(InteractionContext ctx) {
-        if (enabled && action != null) action.run(ctx);
+        if (isEnabled() && action != null) action.run(ctx);
     }
 }

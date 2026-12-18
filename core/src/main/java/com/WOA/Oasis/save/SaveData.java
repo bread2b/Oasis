@@ -2,6 +2,7 @@ package com.WOA.Oasis.save;
 
 import com.WOA.Oasis.collect.AcquisitionRecord;
 import com.WOA.Oasis.collect.DisplayLayout;
+import com.WOA.Oasis.collect.PhotoRecord;
 
 /**
  * collectathon 存档的数据结构（public 字段 + 无参构造，供 libGDX Json 反射）。
@@ -11,7 +12,8 @@ import com.WOA.Oasis.collect.DisplayLayout;
 public class SaveData {
     public int version;
 
-    // 玩家
+    // 玩家（area = AreaId.name()，v3 新增；缺省 = ISLAND）
+    public String area;
     public int playerX, playerY;
 
     // 游戏内时间
@@ -21,9 +23,20 @@ public class SaveData {
     // 道具（ToolType.name()）
     public String[] tools;
     public String selectedTool;
+    /** 头灯开关（v3） */
+    public boolean headlampOn;
 
     // 收藏
     public AcquisitionRecord[] collectibles;
+    /** 照片的拍摄对象 id（v1/v2 的唯一照片字段；v3 仍写出，便于阅读） */
     public String[] photos;
+    /** 照片记录：对象 + 游戏内拍摄时间 + 序号（v3） */
+    public PhotoRecord[] photoLog;
     public DisplayLayout.Placement[] display;
+
+    // 探索进度（v3）
+    /** 已挖开的埋藏点 id */
+    public String[] dugSites;
+    /** 世界旗标（如 rope_fixed） */
+    public String[] flags;
 }

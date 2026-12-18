@@ -9,8 +9,11 @@ import com.WOA.Oasis.Player;
 import com.WOA.Oasis.collect.AcquisitionRecord;
 import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.collect.DisplayLayout;
+import com.WOA.Oasis.collect.PhotoRecord;
+import com.WOA.Oasis.island.AreaId;
 import com.WOA.Oasis.island.GameClock;
-import com.WOA.Oasis.island.IslandMap;
+import com.WOA.Oasis.island.World;
+import com.WOA.Oasis.tools.ExplorationState;
 import com.WOA.Oasis.tools.ToolBelt;
 import com.WOA.Oasis.tools.ToolType;
 
@@ -29,8 +32,10 @@ public final class SaveManager {
     /**
      * 存档格式版本。改格式时 +1，并在 load() 里补旧版本迁移。
      * v2（批2）：AcquisitionRecord 增加 order（获得序号）。v1 存档没有 order（读成 0），load 时按顺序补。
+     * v3（批3）：area（所在场景）、headlampOn、photoLog（照片 + 拍摄时间）、dugSites（已挖埋藏点）、flags（世界旗标）。
+     * v1/v2 存档：area 缺省为 ISLAND，照片只有 id（时间记为未知），没有挖过的点与旗标。
      */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     public static final String PATH = ".oasis/collectathon-save.json";
 
     private SaveManager() {}
@@ -49,21 +54,18 @@ public final class SaveManager {
     }
 
     /** @return 是否写入成功 */
-    public static boolean save(Player player, GameClock clock, ToolBelt tools, CollectionState collection) {
+    public static boolean save(Player player, AreaId area, GameClock clock, ToolBelt tools, CollectionState collection,
+                               ExplorationState exploration) {
         try {
             SaveData d = new SaveData();
             d.version = VERSION;
+            d.area = (area == null ? AreaId.ISLAND : area).name();
             d.playerX = player.getX();
             d.playerY = player.getY();
             d.day = clock.getDay();
             d.timeOfDay = clock.getTimeOfDay();
 
-            List<String> toolNames = new ArrayList<>();
-            for (ToolType t : tools.getOwned()) toolNames.add(t.name());
-            d.tools = toolNames.toArray(new String[0]);
-            d.selectedTool = tools.getSelected() == null ? null : tools.getSelected().name();
-
-            captureCollection(d, collection);
+            captureProgress(d, tools, collection, exploration);
 
             String text = toJson(d);
             FileHandle tmp = Gdx.files.external(PATH + ".tmp");
@@ -78,46 +80,79 @@ public final class SaveManager {
 
     /**
      * 读档并写入各系统。先完整解析 + 校验版本，通过后才开始改状态。
-     * @return 是否成功；失败时原文件备份为 collectathon-save.json.bad，调用方按新开局处理。
+     * @return 所在场景；失败返回 null（原文件备份为 collectathon-save.json.bad，调用方按新开局处理）。
      */
-    public static boolean load(Player player, IslandMap map, GameClock clock, ToolBelt tools, CollectionState collection) {
+    public static AreaId load(Player player, World world, GameClock clock, ToolBelt tools, CollectionState collection,
+                              ExplorationState exploration) {
         SaveData d;
         try {
             d = fromJson(file().readString("UTF-8"));
         } catch (Exception e) {
             Gdx.app.error("Save", "load failed, backing up", e);
             backupBad();
-            return false;
+            return null;
         }
 
         try {
-            player.setPosition(d.playerX, d.playerY, map);
+            AreaId area = areaOf(d);
+            player.setPosition(d.playerX, d.playerY, world.map(area));
             clock.restore(d.day, d.timeOfDay);
-
-            tools.clear();
-            if (d.tools != null) {
-                for (String name : d.tools) tools.grant(ToolType.byName(name));
-            }
-            tools.select(ToolType.byName(d.selectedTool));
-
-            applyCollection(d, collection);
-            return true;
+            applyProgress(d, tools, collection, exploration);
+            return area;
         } catch (Exception e) {
             Gdx.app.error("Save", "apply failed", e);
             backupBad();
-            return false;
+            return null;
         }
     }
 
     // ---- 与 libGDX 文件系统/玩家无关的纯数据部分（headless 测试直接调用）----
 
+    /** 存档里的场景；v1/v2（没有该字段）或未知名字 → ISLAND */
+    static AreaId areaOf(SaveData d) {
+        AreaId a = AreaId.byName(d.area);
+        return a == null ? AreaId.ISLAND : a;
+    }
+
+    /** 道具 + 收藏 + 照片 + 探索进度 → 存档数据 */
+    static void captureProgress(SaveData d, ToolBelt tools, CollectionState collection, ExplorationState exploration) {
+        List<String> toolNames = new ArrayList<>();
+        for (ToolType t : tools.getOwned()) toolNames.add(t.name());
+        d.tools = toolNames.toArray(new String[0]);
+        d.selectedTool = tools.getSelected() == null ? null : tools.getSelected().name();
+        d.headlampOn = tools.isHeadlampOn();
+        captureCollection(d, collection);
+        d.dugSites = exploration.getDug().toArray(new String[0]);
+        d.flags = exploration.getFlags().toArray(new String[0]);
+    }
+
+    /** 清空并按存档重建道具 / 收藏 / 照片 / 探索进度。未知道具名、未知埋藏点 id 照样保留或忽略，不报错。 */
+    static void applyProgress(SaveData d, ToolBelt tools, CollectionState collection, ExplorationState exploration) {
+        tools.clear();
+        if (d.tools != null) {
+            for (String name : d.tools) tools.grant(ToolType.byName(name));
+        }
+        tools.select(ToolType.byName(d.selectedTool));
+        tools.setHeadlampOn(d.headlampOn);
+
+        applyCollection(d, collection);
+
+        exploration.clear();
+        if (d.dugSites != null) for (String id : d.dugSites) exploration.markDug(id);
+        if (d.flags != null) for (String f : d.flags) exploration.setFlag(f);
+    }
+
     static void captureCollection(SaveData d, CollectionState collection) {
         d.collectibles = collection.getRecords().toArray(new AcquisitionRecord[0]);
         d.photos = collection.getPhotos().toArray(new String[0]);
+        d.photoLog = collection.getPhotoRecords().toArray(new PhotoRecord[0]);
         d.display = collection.getDisplay().toPlacements().toArray(new DisplayLayout.Placement[0]);
     }
 
-    /** 清空并按存档重建收藏状态。v1 → v2：order 缺省为 0，由 add() 按读入顺序补；目录里没有的 id 丢弃。 */
+    /**
+     * 清空并按存档重建收藏状态。v1 → v2：order 缺省为 0，由 add() 按读入顺序补；目录里没有的 id 丢弃。
+     * 照片：有 photoLog（v3）就用它；否则从 photos（v1/v2，只有 id）迁移，拍摄时间记为未知。
+     */
     static void applyCollection(SaveData d, CollectionState collection) {
         collection.clear();
         if (d.collectibles != null) {
@@ -127,8 +162,11 @@ public final class SaveManager {
                 }
             }
         }
+        if (d.photoLog != null) {
+            for (PhotoRecord p : d.photoLog) collection.addPhoto(p);
+        }
         if (d.photos != null) {
-            for (String p : d.photos) collection.addPhoto(p);
+            for (String p : d.photos) collection.addPhoto(p);   // v3 下都已在 photoLog 里，addPhoto 去重
         }
         if (d.display != null) {
             for (DisplayLayout.Placement p : d.display) {

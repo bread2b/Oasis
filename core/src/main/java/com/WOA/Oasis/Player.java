@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
+import com.WOA.Oasis.gui.Pixel;
 import com.WOA.Oasis.island.IslandMap;
 import com.WOA.Oasis.island.MoveAbilities;
 import com.WOA.Oasis.island.YSorted;
@@ -20,6 +21,9 @@ import com.WOA.Oasis.island.YSorted;
  * 沿用旧版的移动框架（像素整数坐标 + 固定步长 + 斜向归一化 + 按轴逐像素碰撞，可贴墙滑动），
  * 去掉了背包/钱包/血量/体力。贴图换成 C 风格 player_c/（16 帧，32x32），待机用各方向第 0 帧。
  * 道具/收藏不挂在 Player 上，由 GameScreen 持有的 ToolBelt / CollectionState 管理。
+ *
+ * 批3：脚本移动（{@link #startScript}，攀爬绳上下崖时沿锚点路径移动，期间不读输入、不做碰撞）；
+ * 深水游泳时只露出上半身（{@link #setSubmerged}）；{@link #wasBlocked} 供“被门控挡住”提示用。
  */
 public class Player implements YSorted {
 
@@ -44,6 +48,16 @@ public class Player implements YSorted {
 
     private enum Direction { UP, DOWN, LEFT, RIGHT }
     private Direction direction = Direction.DOWN;
+
+    // 脚本移动：依次走向的路点（贴图左下角像素），速度（像素/逻辑帧）
+    private float[][] script;
+    private int scriptIndex;
+    private float scriptSpeed;
+    private float scriptX, scriptY;
+    // 本帧有移动意图但一步都没走成（撞到障碍）
+    private boolean blocked;
+    private boolean submerged;
+    private TextureRegion submergedRegion;
 
     private final Animation<TextureRegion> walkUp, walkDown, walkLeft, walkRight;
     private TextureRegion currentFrame;
@@ -93,6 +107,11 @@ public class Player implements YSorted {
      */
     public void update(IslandMap map, MoveAbilities abilities, boolean inputEnabled) {
         if (actionTimer > 0f) actionTimer = Math.max(0f, actionTimer - STEP);
+        blocked = false;
+        if (script != null) {
+            updateScript();
+            return;
+        }
 
         boolean up = inputEnabled && Gdx.input.isKeyPressed(Input.Keys.W);
         boolean down = inputEnabled && Gdx.input.isKeyPressed(Input.Keys.S);
@@ -119,8 +138,10 @@ public class Player implements YSorted {
             remX -= stepX;
             remY -= stepY;
 
+            int oldX = x, oldY = y;
             moveAxis(map, abilities, stepX, 0);
             moveAxis(map, abilities, 0, stepY);
+            blocked = (stepX != 0 || stepY != 0) && x == oldX && y == oldY;
 
             animTime += STEP;
             currentFrame = animFor(direction).getKeyFrame(animTime);
@@ -130,6 +151,54 @@ public class Player implements YSorted {
             animTime = 0f;
             currentFrame = idleFrame();
         }
+    }
+
+    private void updateScript() {
+        float[] wp = script[scriptIndex];
+        float dx = wp[0] - scriptX, dy = wp[1] - scriptY;
+        float d = (float) Math.sqrt(dx * dx + dy * dy);
+        if (Math.abs(dx) > Math.abs(dy)) direction = dx > 0 ? Direction.RIGHT : Direction.LEFT;
+        else if (d > 0.01f) direction = dy > 0 ? Direction.UP : Direction.DOWN;
+        if (d <= scriptSpeed) {
+            scriptX = wp[0];
+            scriptY = wp[1];
+            if (++scriptIndex >= script.length) script = null;
+        } else {
+            scriptX += dx / d * scriptSpeed;
+            scriptY += dy / d * scriptSpeed;
+        }
+        x = Math.round(scriptX);
+        y = Math.round(scriptY);
+        animTime += STEP;
+        currentFrame = script == null ? idleFrame() : animFor(direction).getKeyFrame(animTime);
+    }
+
+    /**
+     * 开始脚本移动（攀爬）：依次走到各路点（贴图左下角像素），期间忽略输入与碰撞。
+     * @param speed 像素 / 逻辑帧
+     */
+    public void startScript(float[][] waypoints, float speed) {
+        if (waypoints == null || waypoints.length == 0) return;
+        script = waypoints;
+        scriptIndex = 0;
+        scriptSpeed = Math.max(0.1f, speed);
+        scriptX = x;
+        scriptY = y;
+        remX = remY = 0f;
+    }
+
+    public boolean isScripted() {
+        return script != null;
+    }
+
+    /** 上一帧想走但被挡住（用来提示“缺什么道具”） */
+    public boolean wasBlocked() {
+        return blocked;
+    }
+
+    /** 深水游泳中：只画露出水面的上半身 + 水圈 */
+    public void setSubmerged(boolean submerged) {
+        this.submerged = submerged;
     }
 
     /** 逐像素移动，遇到阻挡就停（按轴分开，可贴墙滑动） */
@@ -167,6 +236,19 @@ public class Player implements YSorted {
             float d = MathUtils.sin(p * MathUtils.PI) * ACTION_LUNGE_PX;
             ox = Math.round(getFacingDx() * d);
             oy = Math.round(getFacingDy() * d);
+        }
+        if (submerged) {
+            // 只画贴图上面 20 行，整体下沉 8px，再加一圈水花
+            if (submergedRegion == null) submergedRegion = new TextureRegion(currentFrame);
+            submergedRegion.setRegion(currentFrame);
+            submergedRegion.setRegionHeight(20);
+            batch.draw(submergedRegion, x + ox, y + oy + 4, width, 20);
+            batch.setColor(0.85f, 0.97f, 1f, 0.7f);
+            batch.draw(Pixel.get(), x + 5, y + 3, 22, 2);
+            batch.setColor(0.85f, 0.97f, 1f, 0.35f);
+            batch.draw(Pixel.get(), x + 3, y + 1, 26, 2);
+            batch.setColor(1f, 1f, 1f, 1f);
+            return;
         }
         batch.draw(currentFrame, x + ox, y + oy, width, height);
     }

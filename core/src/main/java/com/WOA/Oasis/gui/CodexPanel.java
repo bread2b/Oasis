@@ -163,7 +163,7 @@ public class CodexPanel {
 
         // --- 底部操作提示 ---
         font.setColor(TEXT_DIM);
-        font.draw(batch, "Arrows/WASD: select    Q/E: category    Tab/I/Esc: close", x + 16, y + 20);
+        font.draw(batch, "Arrows/WASD: select    Q/E: category    P: photo album    Tab/I/Esc: close", x + 16, y + 20);
         font.setColor(Color.WHITE);
         batch.setColor(Color.WHITE);
     }

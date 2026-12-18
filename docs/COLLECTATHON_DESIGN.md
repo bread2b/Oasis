@@ -170,15 +170,24 @@
 
 ### 地形类型（`TileType`）
 
-`DEEP_WATER` `SHALLOW_WATER` `SAND` `GRASS` `JUNGLE`（密林，阻挡）`CLIFF` `CLIFF_ANCHOR` `PLATEAU` `ROCK` `PATH` `FLOOR`（电台站/车库水泥地）`WALL`（遗迹墙）`CAVE_ENTRANCE`。树干、房子、沉船、塔、装饰箱桶等“物体占地”不是地形，用 `IslandMap.isSolid` 单独标记。
+`DEEP_WATER` `SHALLOW_WATER` `SAND` `GRASS` `JUNGLE`（密林，阻挡）`CLIFF` `CLIFF_ANCHOR` `PLATEAU` `ROCK` `PATH` `FLOOR`（电台站/车库水泥地）`WALL`（遗迹墙）`CAVE_ENTRANCE`。批3 内景新增：`CAVE_FLOOR`（洞穴地面）`DECK`（沉船甲板）`DARK_DECK`（暗舱，需头灯）`HULL`（船壳，阻挡）。树干、房子、沉船、塔、装饰箱桶等“物体占地”不是地形，用 `IslandMap.isSolid` 单独标记。
 
 ### 碰撞与门控接口（批1 实现，批3 接道具）
 
-- `IslandMap.isWalkable(tx,ty[, MoveAbilities])`、`isBlocked(Rectangle[, MoveAbilities])`：深水需 `canDive`，`CLIFF_ANCHOR` 需 `canClimb`，物体占地始终阻挡；`CLIFF/ROCK/WALL/JUNGLE/CAVE_ENTRANCE` 任何能力都不能走。
-- `IslandMap.gateAt(tx,ty)` → `Gate{NONE, DIVE, CLIMB, LIGHT}`：描述地形需要哪种能力（`PLATEAU` 也是 CLIMB，因为只能经锚点到达）。
-- `MoveAbilities{canDive, canClimb}`：`GameScreen#abilities()` 是唯一接入点，批1 恒返回 `NONE`；批3 改为按 `ToolBelt` 返回即可，`Player` 已经按它走碰撞。
-- `IslandMap.speedFactorAt(px,py)`：浅水 0.6，其余 1；`Player` 已应用。
-- `reachableFrom(tx,ty,abilities)`：格级 4 邻域可达性（测试/选址用）。
+- `IslandMap.isWalkable(tx,ty[, MoveAbilities])`、`isBlocked(Rectangle[, MoveAbilities])`：深水需 `canDive`，`CLIFF_ANCHOR` 需 `canClimb`，`DARK_DECK`（沉船暗舱，批3）需 `canSeeDark`，物体占地始终阻挡；`CLIFF/ROCK/WALL/JUNGLE/CAVE_ENTRANCE/HULL` 任何能力都不能走。
+- `IslandMap.gateAt(tx,ty)` → `Gate{NONE, DIVE, CLIMB, LIGHT}`：描述地形需要哪种能力（`PLATEAU` 也是 CLIMB，因为只能经锚点到达；`CAVE_ENTRANCE`、`DARK_DECK` 是 LIGHT）。
+- `MoveAbilities{canDive, canClimb, canSeeDark}`：`GameScreen#abilities()` 是唯一接入点，批3 起 = `ToolSystem.abilitiesFor(ToolBelt)`（潜水装备/攀爬绳/头灯，按**拥有**判断；头灯开关只影响画面），`Player` 按它走碰撞。
+- `IslandMap.speedFactorAt(px,py)`：浅水 0.6，深水游泳 0.5，锚点攀爬 0.45，水下内景整体再 ×0.7，其余 1；`Player` 已应用。
+- `reachableFrom(tx,ty,abilities)`：格级 4 邻域可达性（测试/选址用）；跨场景版见 `World.reachable`。
+
+### 场景、内景与传送点（批3）
+
+- `AreaId{ISLAND, WRECK, CAVE}`：主岛 + 两个小型内景。内景是同一个 `IslandMap` 类的小实例，由 `InteriorLayouts` 的 ASCII 布局生成（洞穴 40×24、沉船舱室 30×13），用命名标记点 `marker(name)` 代替地标。
+- `World`：持有三张地图与 `Portal` 列表；`reachable(area, x, y, abilities)` 做跨场景 BFS（传送点站位可达且能力满足门控才进入目标场景）——游戏里的交互点与测试用同一份传送点数据。
+- 传送点：`wreck_hatch`（主岛 (19,38)，沉船西侧深水格，门控 DIVE）⇄ `wreck_exit`（舱室入口）；`cave_enter`（洞口站位 (41,57)，门控 LIGHT）⇄ `cave_exit`。
+- 主岛新增标记点：`climb_base` (90,26) / `climb_top` (90,30)（锚点上下），`wreck_hatch` (19,38)，`vault` (57,58)（电台站西北角，宝库舱门，拍齐线索后显形）。
+- 内景标记点：洞穴 `entry` (6,2)、`mural` (20,22，北墙)、`camera` (30,5，东南深处，入口步行 61 格)；沉船 `entry` (1,7)、`headlamp` (25,8，船长室)、`nameplate` (22,11，船长室北墙)、`dark_chest` (25,3，暗舱)。
+- 埋藏点（`tools/DigSites`，主岛）：`palm_cache` (46,11) 棕榈南侧 → 攀爬绳；`dune_dig` (72,14) 房子东南沙丘 → 纸条（批4 加掌上游戏机）；`lagoon_bottle` (32,45) 礁湖东岸 → 漂流瓶提示舱口方向。
 
 ## 6. 操作（定版）
 
@@ -186,9 +195,10 @@
 |---|---|
 | `W` `A` `S` `D` | 移动 |
 | `E` | 交互（拾取、开箱、攀爬、进出场景） |
-| `F` | 使用当前道具 |
+| `F` | 使用当前道具（探测器：挖掘；头灯：开关；相机：拍照；绳/潜水：在锚点/舱口处等同 E） |
 | `1`–`5` | 切换道具（未获得的不能选） |
 | `Tab` / `I` | 背包与收藏图鉴 |
+| `P` | 相册（照片列表 + 宝库线索清单，批3） |
 | `M` | 小地图开关（批1 已做，右上角，不阻挡移动；`Esc` 也可关闭） |
 | `F5` | 存档 |
 | `Esc` | 关闭面板 |
@@ -222,6 +232,8 @@
 
 后续批次加字段时 `VERSION` +1 并在 `load()` 里迁移（已开启 `ignoreUnknownFields`，旧程序读新字段不会崩，但版本更高的存档会被拒绝并备份）。
 
+**批3 升级到 v3**：新增 `area`（所在场景 `AreaId`）、`headlampOn`、`photoLog`（`PhotoRecord{subjectId, day, timeOfDay, order}`，照片带游戏内拍摄时间）、`dugSites`（已挖开的埋藏点 id）、`flags`（世界旗标，如 `rope_fixed`）。`photos`（id 数组）仍写出。v1/v2 读入：`area` 缺省为 ISLAND，`photos` 迁移为时间未知（day=0）的照片记录，没有挖过的点与旗标。版本 >3 或 <1 备份为 `.bad`。读档后位置若落在障碍里，回到该场景的出生点/入口。
+
 ---
 
 ## 8. 代码架构（批0 已建立）
@@ -231,11 +243,11 @@
 | 包 | 职责 | 批0 内容 |
 |---|---|---|
 | （根） | 入口、主画面、玩家 | `MainGame`（入口，持有共享 SpriteBatch）、`GameScreen`（持有全部核心对象，输入分发 + 固定步长 + 渲染顺序）、`Player`（移动/动画/碰撞） |
-| `island/` | 岛屿地图、区域、碰撞、时间 | 批1：`IslandMap`（纯数据，程序化 120×80，`tileAt/regionAt/isSolid/isWalkable/isBlocked/gateAt/landmarkTile/approachTile/tilesIn/reachableFrom`）、`IslandGenerator`（确定性生成）、`IslandRenderer`（地形 + 水面动画 + 泡沫 + y 排序实体）、`TileType/Region/Gate/Landmark/PropType/Prop/MoveAbilities/YSorted`；`GameClock`（24h 昼夜 + 色调 + `Period`） |
-| `interact/` | 通用交互框架（批1 新增） | `Interactable`（id、位置、半径、`Supplier<String>` 提示、`Action`、可启停、可换 action）、`InteractionSystem`（`nearest/byId`）、`InteractionContext`（动作可用的 message/tools/collection）、`IslandInteractables`（岛上 7 个交互点登记） |
-| `collect/` | 收藏品定义、收藏进度、照片、展示布局 | `CollectibleCategory`（8 类）、`Rarity`、`CollectLocation`（获取地点 + 门控道具）、`CollectibleDef`（Builder）、`CollectibleCatalog`（批2：30 件静态目录）、`AcquisitionRecord`、`CollectionState`（acquire/统计/完成度）、`DisplayLayout` |
-| `tools/` | 5 种功能性道具 | `ToolType`（5 种，热键 1–5）、`ToolBelt`（已拥有 + 手持） |
-| `gui/` | 屏幕 UI、面板、飘字 | `Hud`（占位：时钟+时段、收藏计数、5 格道具栏、提示消息；批1 增头顶 “E: …” 提示、小地图开关）、`Minimap`（批1）、`CodexPanel`（批2：背包与图鉴）、`FloatingTexts`、`ToolbarLayout`、`Pixel`（共享 1x1 纹理） |
+| `island/` | 岛屿地图、区域、碰撞、时间 | 批3：`AreaId`、`World`、`Portal`、`InteriorLayouts`、`Critter`（螃蟹/鹦鹉）；`IslandMap` 尺寸按实例并支持标记点；`IslandRenderer` 可切场景、画内景地形与道具链的世界变化。批1：`IslandMap`（纯数据，程序化 120×80，`tileAt/regionAt/isSolid/isWalkable/isBlocked/gateAt/landmarkTile/approachTile/tilesIn/reachableFrom`）、`IslandGenerator`（确定性生成）、`IslandRenderer`（地形 + 水面动画 + 泡沫 + y 排序实体）、`TileType/Region/Gate/Landmark/PropType/Prop/MoveAbilities/YSorted`；`GameClock`（24h 昼夜 + 色调 + `Period`） |
+| `interact/` | 通用交互框架（批1 新增） | `Interactable`（id、位置、半径、`Supplier<String>` 提示、`Action`、可启停、可换 action；批3 加 `setEnabledWhen` 条件启用）、`InteractionSystem`（`nearest/byId`）、`InteractionContext`（动作可用的 message/tools/collection/exploration/acquire；批3 加 `grantTool/travel/climb`）、`IslandInteractables`（批3：按场景登记，主岛 10 个 + 沉船 4 个 + 洞穴 3 个） |
+| `collect/` | 收藏品定义、收藏进度、照片、展示布局 | `CollectibleCategory`（8 类）、`Rarity`、`CollectLocation`（获取地点 + 门控道具）、`CollectibleDef`（Builder）、`CollectibleCatalog`（批2：30 件静态目录）、`AcquisitionRecord`、`CollectionState`（acquire/统计/完成度；批3 照片改为带时间的记录、线索计数、`isVaultRevealed`）、`DisplayLayout`；批3：`PhotoSubject`（7 个拍摄对象，3 个线索）、`PhotoRecord` |
+| `tools/` | 5 种功能性道具 | `ToolType`（5 种，热键 1–5）、`ToolBelt`（已拥有 + 手持）；批3：`ToolBelt` 加头灯开关，`ToolSystem`（GL 无关的道具逻辑：能力、探测信号、挖掘、取景拍照、教程目标）、`DigSite/DigSites`（埋藏点目录）、`ExplorationState`（已挖点 + 世界旗标） |
+| `gui/` | 屏幕 UI、面板、飘字 | `Hud`（时钟+时段、收藏/照片/线索计数、目标行、道具栏、提示消息队列、头顶 “E:/F: …” 提示、小地图开关；批3：光照层 + 头灯光圈、探测器信号表、氧气条、相机白闪、场景切换黑场）、`Minimap`（批1；批3 宝库 V 标记）、`CodexPanel`（批2：背包与图鉴）、`PhotoAlbumPanel`（批3：相册）、`ToolIcons`（批3：道具占位图标）、`FloatingTexts`、`ToolbarLayout`、`Pixel`（共享 1x1 纹理） |
 | `save/` | 存档 | `SaveData`、`SaveManager` |
 
 **包名微调说明**：UI 包使用 `gui/` 而不是建议的 `ui/`。原因：main 分支上有已删除的 `Ui/` 包，`ui/` 与它只差大小写，在 macOS/Windows（大小写不敏感文件系统）上切换分支时容易出现目录残留、文件落进错误目录的问题（fcd1899 刚为此做过一次修复）。其余包名与建议一致。`tools/`（Java 包）与仓库根目录 `tools/`（Python 美术脚本）位置不同，互不影响。
@@ -351,12 +363,20 @@
 - [x] headless 验证（/tmp，不入库）：30 件/8 类/唯一 id 与编号/大型 5 件/字段非空/稀有度分布/acquire 不重复/完成度/存档往返与 v1 迁移。
 - [ ] 窗口内试玩：图鉴排版、选择与翻页、F9 获得时飘字与 NEW 标记（需要有显示器的环境确认）。
 
-### 批3：道具链
-- 5 种道具的行为：探测器信号强度 UI + 挖掘；绳的悬崖锚点攀爬；潜水进入深水与沉船；头灯照亮洞穴/夜间；照相机拍照 → 照片进图鉴。
-- 道具栏改用 `ui_c` 贴图（5 格）。
-- 金属探测器从工具棚获得（教程）。
+### 批3：道具链（已完成，待人工试玩确认）
+- **金属探测器**：工具棚按 E 取得。手持（1）即自动探测：左下 LCD 信号表 10 段 + 百分比，颜色绿→红、指示灯闪烁随距离变快，范围 10 格，信号 = 1 − 距离/范围（单调）；信号到顶时头顶提示 “F: Dig here”，F 挖掘（附近没有交互点时 E 也挖）。挖开的点留下坑。3 个埋藏点见第 5 节；“挖空”= 已挖且奖励都已拥有，批4 往 `DigSite.collectibles` 加收藏品后旧存档会重新有信号。
+- **攀爬绳**：棕榈缓存挖出。锚点格有绳可走（攀爬速度 0.45）；在崖脚/崖顶按 E 自动沿锚点爬上/爬下（脚本移动 + 锚点上画出固定的绳子）。无绳时锚点阻挡，撞上去/按 E 都提示缺攀爬绳。崖顶塔下按 E 开木箱得潜水装备。
+- **潜水装备**：被动能力，深水可游（0.5 速度，只露上半身 + 水圈）。沉船舱口在船体西侧深水格 (19,38)，只有潜水装备能到；进入后是**独立的水下舱室小场景**（蓝绿色调、气泡、整体减速、75 秒氧气条，用完自动浮出，不惩罚）。船长室木箱得头灯。东南暗舱地板没开头灯时画成全黑、没有头灯不可进入，暗舱宝箱交互点没有头灯时不可见/不可交互（内容批4）。
+- **头灯**：获得时自动打开；手持（4）时 F 开关，开关状态与手持无关（戴在头上）。夜间和内景里在玩家处挖一个光圈（径向渐变贴图 + 四周遮罩，轻微闪烁）。洞口按 E：无头灯提示太黑；有头灯进入**洞穴小场景**（几乎全黑，关灯时完全看不见）。洞穴深处（入口步行 61 格）木箱得照相机。
+- **照相机**：手持（5）时取景范围内的对象在头顶提示 “F: Photograph …”，F 拍照（白闪）存入相册（对象 + 游戏内时间 + 序号）。线索 3 个：洞穴壁画、瞭望塔全景（崖顶塔下）、沉船铭牌（船长室）；自由目标 4 个：螃蟹（南岸走动）、鹦鹉（小径旁棕榈上）、电台天线、自己的房子。拍齐 3 张线索 → 提示 + 小地图闪烁 V + 电台站西北角显出宝库舱门（交互只提示“封死了”，开启与收藏品批4）。P 打开相册。
+- **ToolBelt / HUD**：道具栏用 `ui_c/toolbar.png` 截前 5 格（2 倍）+ `slot_select.png` 选中框；已获=彩色占位图标 + 缩写，未获=暗剪影 + “?”，新道具闪烁 3 秒，头灯亮时第 4 格有亮点。获得道具：飘字 + “NEW TOOL” 提示 + 排队显示下一步线索。左上角 “GOAL” 一行按道具/照片状态推导（不是任务系统）。
+- 被门控挡住时（深水/锚点/暗舱/洞口）撞上去会提示缺哪件道具；各门控交互点的提示文字随道具状态变化。
+- 存档 v3（见第 7 节）。
 
-验收：按门控链从零开始可以依次拿到 5 种道具；没有前一件道具时无法到达下一件的位置。
+验收：
+- [x] javac 编译 core + lwjgl3 通过（`-Xlint:all --release 17`，0 错误 0 警告）。
+- [x] headless 验证（/tmp，不入库，137 项全过）：从零开始按链依次拿到 5 种道具；每一环“无道具时目标不可达/不可触发 + 提示缺什么”、“有道具后可达”（跨场景 BFS + 像素级脚底盒检查）；信号随距离单调；3 张线索 → 宝库揭示；存档 v3 往返与 v2 迁移。
+- [ ] 窗口内试玩：信号表手感、攀爬动画、水下/洞穴光照、相机白闪与相册排版（需要有显示器的环境确认；批3 开发环境无法开窗口）。
 
 ### 批4：隐藏地点与运输
 - 5 个隐藏地点的内容与谜题；照片线索揭示宝库。
@@ -381,10 +401,11 @@
 ## 11. 已知限制
 
 - 美术是占位级：地形为色块 + 噪点，树/房子/箱桶用复用贴图（未调色），塔、沉船、工具棚、电台天线是色块拼的；批6 统一美术。
-- 没有真正的洞穴/沉船/房子内景，对应交互点只给提示文字（批4/批5）。
+- 洞穴/沉船内景是功能性小场景（色块占位、无谜题）；暗舱宝箱、宝库舱门只有提示，内容在批4；房子内景批5。
 - 水面“深浅”分明但礁湖深水核心向西直接接外海，没有礁石屏障；批6 可补。
 - 玩家进入浅水只减速，没有涉水视觉（水花/半身遮挡）。
-- 夜间色调是全屏叠色，没有光照/头灯（批6）。
+- 光照是“全屏叠色 + 玩家处一个光圈”，只支持一个光源（头灯）；正式光照效果批6。
 - 默认 BitmapFont 不支持中文，游戏内文字暂用英文（批6 处理字体）。
-- 新开局没有任何道具（探测器批3 放进工具棚），所以 1–5 / F 目前只会提示 “You don't have that tool yet” / “No tool in hand”。
+- 道具与小动物是色块占位图标（批6 换正式像素图）；相册只有列表，没有照片缩略图。
+- 头灯门控按“拥有”判断：关着灯也能在洞里/暗舱里走（只是看不见）。
 - 批0 存档若位置落在新地图的障碍里，启动时会被送回出生点。

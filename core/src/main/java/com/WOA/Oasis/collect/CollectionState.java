@@ -15,8 +15,8 @@ import java.util.Set;
 public class CollectionState {
 
     private final Map<String, AcquisitionRecord> owned = new LinkedHashMap<>();
-    /** 已拍照片的拍摄对象 id（动物/地标/壁画/铭牌），批3 照相机写入 */
-    private final Set<String> photos = new LinkedHashSet<>();
+    /** 已拍照片：拍摄对象 id → 照片记录（批3 照相机写入；同一对象只留第一张） */
+    private final Map<String, PhotoRecord> photos = new LinkedHashMap<>();
     private final DisplayLayout display = new DisplayLayout();
 
     /** 刚获得、图鉴里还没看过的收藏品（只在运行时，不进存档） */
@@ -118,17 +118,46 @@ public class CollectionState {
         return owned.size();
     }
 
-    /** @return 是否是新照片 */
+    /** 只有 id、时间未知的照片（v2 存档迁移用）。@return 是否是新照片 */
     public boolean addPhoto(String subjectId) {
-        return subjectId != null && photos.add(subjectId);
+        return addPhoto(new PhotoRecord(subjectId, 0, 0f));
+    }
+
+    /**
+     * 登记一张照片（照相机 / 读档）。空 id、已有同一对象的照片返回 false 不改状态。
+     * order 缺省时按先后补。未知对象 id 也接受（批4/5 可能新增拍摄对象，旧程序不丢照片）。
+     * @return 是否是新照片
+     */
+    public boolean addPhoto(PhotoRecord record) {
+        if (record == null || record.subjectId == null || photos.containsKey(record.subjectId)) return false;
+        if (record.order <= 0) record.order = photos.size() + 1;
+        photos.put(record.subjectId, record);
+        return true;
     }
 
     public boolean hasPhoto(String subjectId) {
-        return photos.contains(subjectId);
+        return photos.containsKey(subjectId);
     }
 
     public Set<String> getPhotos() {
-        return Collections.unmodifiableSet(photos);
+        return Collections.unmodifiableSet(photos.keySet());
+    }
+
+    /** 照片记录，按拍摄顺序 */
+    public List<PhotoRecord> getPhotoRecords() {
+        return new ArrayList<>(photos.values());
+    }
+
+    /** 已拍的线索照片数（宝库线索，定版 3 张） */
+    public int getCluePhotoCount() {
+        int n = 0;
+        for (PhotoSubject s : PhotoSubject.values()) if (s.clue && photos.containsKey(s.id)) n++;
+        return n;
+    }
+
+    /** 3 张线索照片拍齐 → 宝库位置揭示 */
+    public boolean isVaultRevealed() {
+        return getCluePhotoCount() >= PhotoSubject.clueCount();
     }
 
     public DisplayLayout getDisplay() {
