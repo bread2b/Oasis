@@ -88,21 +88,30 @@
 
 **大型物品共 5 件**：复古踏板摩托车、摩托艇、老式飞机螺旋桨、青铜雕像、街机柜。不能放进背包，必须用手推车拖运回家（批4）。
 
-### 收藏品分布（建议，批2/批4 定稿）
+### 收藏品分布（批2 定稿；批4 按此摆放）
 
-原则：每个隐藏地点至少 3 件；地表/浅水的“随手可得”件约 6–8 件，负责前期的收集欲；大型件分布在不同区域，保证手推车的运输路线各不相同。
+数据在 `collect/CollectibleCatalog`（每件的 `location`/`method`/`locationHint`/`requiredTool`/`extraTool`），地点枚举在 `collect/CollectLocation`。
+统计：**无门控 11 件（37%）**，门控 19 件（探测器 4 / 绳 4 / 潜水 5 / 头灯 3 / 相机线索 3）；5 个隐藏地点各 ≥3 件；稀有度 Common 7 / Rare 13 / Epic 7 / Legendary 3。
+`extraTool`：沉船暗舱的两件（星盘、潜水头盔）除潜水外还要头灯（回访动机，见第 2 节补充规则）。
 
-| 区域 | 建议放置 |
-|---|---|
-| 海滩/房子周边（地表、探测器小埋藏点） | 金色海螺、西班牙金币、黑胶唱片、机械腕表 等 |
-| 埋藏缓存（地点1） | 磁带随身听、金质钢笔 |
-| 瞭望塔（地点2） | 夜视单筒镜、实验性气象装置、航海图 |
-| 沉船（地点3） | 沉船船钟、黄铜潜水头盔、珍珠项链、星盘 |
-| 洞穴（地点4） | 菊石化石、祖母绿原石、水晶头骨 |
-| 电台站/宝库（地点5） | 声呐探测仪、1987 掌上摄像机、青铜雕像（大型） |
-| 丛林/废弃建筑 | 复古踏板摩托车（大型）、老式飞机螺旋桨（大型，坠机残骸）、街机柜（大型）、电吉他、迷你 CRT 电视 |
-| 礁湖码头/浅滩 | 摩托艇（大型） |
-| 丛林地表 | 稀有蝴蝶标本（需照相机先拍到再捕获，或夜间出现）、陨石碎片（陨坑） |
+| 地点（`CollectLocation`） | 区域 / 门控 | 收藏品（稀有度） |
+|---|---|---|
+| 房子周边 `house_yard` | 草地 / 无 | 黑胶唱片（C） |
+| 海滩 `beach` | 海滩 / 无 | 机械腕表（C）、金色海螺（C） |
+| 沙丘埋藏点 `dune_dig` | 海滩·草地 / 探测器 | 复古掌上游戏机（R） |
+| **埋藏缓存** `beach_cache`（隐藏地点1） | 海滩棕榈 / 探测器 | 磁带随身听（R）、金质钢笔（R）、西班牙金币（R） |
+| 丛林 `jungle` | 丛林 / 无，仅夜间出现 | 稀有蝴蝶标本（R） |
+| 坠机点 `crash_site` | 丛林 / 无 | 老式飞机螺旋桨（E，**大型**） |
+| 陨坑 `crater` | 丛林 / 无 | 陨石碎片（E） |
+| 车库遗迹 `ruins_garage` | 废弃建筑区 / 无 | 复古踏板摩托车（R，**大型**）、街机柜（R，**大型**） |
+| 废弃大厅 `ruins_hall` | 废弃建筑区 / 无 | 迷你 CRT 电视（C）、电吉他（C） |
+| 礁湖码头 `lagoon_dock` | 礁湖浅水 / 无 | 摩托艇（R，**大型**） |
+| **瞭望塔** `watchtower`（隐藏地点2） | 崖顶 / 攀爬绳 | 航海图（E）、夜视单筒镜（R）、实验性气象装置（E）、电影海报筒（C） |
+| **沉船** `shipwreck`（隐藏地点3） | 礁湖深水 / 潜水装备 | 沉船船钟（R）、珍珠项链（E）、限量球鞋（R）；暗舱（+头灯）：星盘（E）、黄铜潜水头盔（R） |
+| **洞穴** `cave`（隐藏地点4） | 西北洞穴 / 头灯 | 菊石化石（C）、祖母绿原石（E）、水晶头骨（L） |
+| **电台站宝库** `radio_vault`（隐藏地点5） | 电台站 / 相机线索 | 1987 掌上摄像机（L）、声呐探测仪（R）、青铜雕像（L，**大型**） |
+
+相对批0 建议表的调整：金币移入埋藏缓存（缓存凑够 3 件）；磁带随身听/金质钢笔留缓存；航海图、星盘按“塔 4 件+沉船 5 件”重排；蝴蝶定为“夜间出现、无需相机”（保持无门控）；电吉他/CRT 电视放废弃大厅，街机柜放车库；新增沙丘埋藏点（游戏机）让探测器在缓存之外就有用武之地。大型 5 件分布在坠机点/车库×2/码头/宝库 4 个不同区域。
 
 ---
 
@@ -196,7 +205,7 @@
 - **不覆盖、不读取、不删除**旧农场存档 `~/.oasis/save.json`。
 - 保存内容：已获收藏品（含获取记录）、已获道具与当前手持、展示布局、玩家位置、游戏内时间、已拍照片。
 - 写入方式：先写 `.tmp` 再覆盖；解析失败或版本过高时把原文件备份为 `.bad` 并按新开局处理（沿用旧 SaveManager 的做法）。
-- 批0 已实现 v1 格式（`save/SaveData`、`save/SaveManager`）：
+- 批0 实现 v1 格式；**批2 升级到 v2**：`AcquisitionRecord` 增加 `order`（第几件获得）。v1 存档读入时 `order` 缺省为 0，按读入顺序补；目录里不存在的收藏品 id 被丢弃；展示布局只保留已拥有的收藏品。版本 >2 或 <1 备份为 `.bad`。下面是 v1 示例（`save/SaveData`、`save/SaveManager`）：
 
 ```json
 {
@@ -224,9 +233,9 @@
 | （根） | 入口、主画面、玩家 | `MainGame`（入口，持有共享 SpriteBatch）、`GameScreen`（持有全部核心对象，输入分发 + 固定步长 + 渲染顺序）、`Player`（移动/动画/碰撞） |
 | `island/` | 岛屿地图、区域、碰撞、时间 | 批1：`IslandMap`（纯数据，程序化 120×80，`tileAt/regionAt/isSolid/isWalkable/isBlocked/gateAt/landmarkTile/approachTile/tilesIn/reachableFrom`）、`IslandGenerator`（确定性生成）、`IslandRenderer`（地形 + 水面动画 + 泡沫 + y 排序实体）、`TileType/Region/Gate/Landmark/PropType/Prop/MoveAbilities/YSorted`；`GameClock`（24h 昼夜 + 色调 + `Period`） |
 | `interact/` | 通用交互框架（批1 新增） | `Interactable`（id、位置、半径、`Supplier<String>` 提示、`Action`、可启停、可换 action）、`InteractionSystem`（`nearest/byId`）、`InteractionContext`（动作可用的 message/tools/collection）、`IslandInteractables`（岛上 7 个交互点登记） |
-| `collect/` | 收藏品定义、收藏进度、照片、展示布局 | `CollectibleCategory`（8 类）、`CollectibleDef`（定义结构，批2 登记 30 件）、`AcquisitionRecord`、`CollectionState`、`DisplayLayout` |
+| `collect/` | 收藏品定义、收藏进度、照片、展示布局 | `CollectibleCategory`（8 类）、`Rarity`、`CollectLocation`（获取地点 + 门控道具）、`CollectibleDef`（Builder）、`CollectibleCatalog`（批2：30 件静态目录）、`AcquisitionRecord`、`CollectionState`（acquire/统计/完成度）、`DisplayLayout` |
 | `tools/` | 5 种功能性道具 | `ToolType`（5 种，热键 1–5）、`ToolBelt`（已拥有 + 手持） |
-| `gui/` | 屏幕 UI、面板、飘字 | `Hud`（占位：时钟+时段、收藏计数、5 格道具栏、图鉴面板框、提示消息；批1 增头顶 “E: …” 提示、小地图开关）、`Minimap`（批1）、`FloatingTexts`、`ToolbarLayout`、`Pixel`（共享 1x1 纹理） |
+| `gui/` | 屏幕 UI、面板、飘字 | `Hud`（占位：时钟+时段、收藏计数、5 格道具栏、提示消息；批1 增头顶 “E: …” 提示、小地图开关）、`Minimap`（批1）、`CodexPanel`（批2：背包与图鉴）、`FloatingTexts`、`ToolbarLayout`、`Pixel`（共享 1x1 纹理） |
 | `save/` | 存档 | `SaveData`、`SaveManager` |
 
 **包名微调说明**：UI 包使用 `gui/` 而不是建议的 `ui/`。原因：main 分支上有已删除的 `Ui/` 包，`ui/` 与它只差大小写，在 macOS/Windows（大小写不敏感文件系统）上切换分支时容易出现目录残留、文件落进错误目录的问题（fcd1899 刚为此做过一次修复）。其余包名与建议一致。`tools/`（Java 包）与仓库根目录 `tools/`（Python 美术脚本）位置不同，互不影响。
@@ -331,12 +340,16 @@
 - [x] headless 验证：生成确定性；13 种地形、8 种区域都存在；出生点可走；深水/崖壁/墙/岩/密林不可走、浅水可走；7 个地标站位无道具即可到达（塔除外，需攀爬能力）；7 个交互点从站位可触发。
 - [ ] 窗口内试玩：出生点走遍自由区域、被水/崖壁/墙阻挡、树后/房后遮挡、水面动画与泡沫、昼夜变化、E 提示与 M 小地图（需要有显示器的环境由人确认；批1 开发环境无法开窗口）。
 
-### 批2：收藏品与图鉴
-- `CollectibleRegistry` 登记 30 件（含稀有件的型号/年份/成色/编号）；图标（先占位，批6 换正式图）。
-- Tab/I 面板：背包 + 图鉴（8 类分页、已获/未获剪影、获取记录、照片页）。
-- 拾取收藏品时生成 `AcquisitionRecord`、飘字提示。
+### 批2：收藏品与图鉴（已完成，待人工试玩确认）
+- `CollectibleCatalog` 登记 30 件（型号/年份/成色/唯一编号/描述/稀有度/获取地点与方式/所需道具）；图标路径规则 `collectibles/<id>.png`，批6 前 UI 用类别色块 + 首字母占位。
+- `CodexPanel`（Tab/I）：总完成度 + 类别页签进度；网格（已获=图标+名称+稀有度边框，未获=“?”）；详情（型号/年份/成色/编号/描述/获取记录，未获显示线索）。方向键/WASD 选择，Q/E 切类别，Tab/I/Esc 关闭。HUD 显示 7/30。
+- 获取流程：`CollectionState.acquire(id, record)`（首次返回 true）；`InteractionContext.acquire(id, locationId, method)` 生成记录 + 飘字 + 提示，批3/4 直接调用。调试键 F9（仅 `-Doasis.debug=true` 时启用）依次获得下一件。
+- 存档 v2（见第 7 节）。
 
-验收：30 件都能在图鉴里看到条目；拾取后图鉴显示获取记录；存档后重开记录还在。
+验收：
+- [x] javac 编译 core + lwjgl3 通过（`-Xlint:all --release 17`，0 错误 0 警告）。
+- [x] headless 验证（/tmp，不入库）：30 件/8 类/唯一 id 与编号/大型 5 件/字段非空/稀有度分布/acquire 不重复/完成度/存档往返与 v1 迁移。
+- [ ] 窗口内试玩：图鉴排版、选择与翻页、F9 获得时飘字与 NEW 标记（需要有显示器的环境确认）。
 
 ### 批3：道具链
 - 5 种道具的行为：探测器信号强度 UI + 挖掘；绳的悬崖锚点攀爬；潜水进入深水与沉船；头灯照亮洞穴/夜间；照相机拍照 → 照片进图鉴。

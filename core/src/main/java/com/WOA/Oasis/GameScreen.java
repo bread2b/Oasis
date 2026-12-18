@@ -9,7 +9,11 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+import com.WOA.Oasis.collect.AcquisitionRecord;
+import com.WOA.Oasis.collect.CollectibleCatalog;
+import com.WOA.Oasis.collect.CollectibleDef;
 import com.WOA.Oasis.collect.CollectionState;
+import com.WOA.Oasis.gui.CodexPanel;
 import com.WOA.Oasis.gui.FloatingTexts;
 import com.WOA.Oasis.gui.Hud;
 import com.WOA.Oasis.gui.Pixel;
@@ -41,6 +45,8 @@ public class GameScreen implements Screen {
     /** 世界视口（世界像素）：640x360 在 1280x720 窗口下正好 2 倍整数缩放 */
     private static final float VIEW_W = 640f, VIEW_H = 360f;
     private static final float FIXED_STEP = 1f / 60f;
+    /** 调试键开关：默认关闭，-Doasis.debug=true 才启用（F9 = 获得下一件收藏品） */
+    private static final boolean DEBUG_KEYS = Boolean.getBoolean("oasis.debug");
 
     private final MainGame game;
     private final OrthographicCamera camera = new OrthographicCamera();
@@ -63,6 +69,9 @@ public class GameScreen implements Screen {
         @Override public void message(String text) { hud.showMessage(text); }
         @Override public ToolBelt tools() { return tools; }
         @Override public CollectionState collection() { return collection; }
+        @Override public boolean acquire(String id, String locationId, String method) {
+            return acquireCollectible(id, locationId, method);
+        }
     };
 
     public GameScreen(MainGame game) {
@@ -138,6 +147,22 @@ public class GameScreen implements Screen {
         hud.render(game.batch, clock, tools, collection);
     }
 
+    /** 登记收藏品 + 飘字/提示；供 InteractionContext 与调试键使用 */
+    private boolean acquireCollectible(String id, String locationId, String method) {
+        CollectibleDef def = CollectibleCatalog.get(id);
+        if (def == null) return false;
+        AcquisitionRecord rec = new AcquisitionRecord(id,
+                locationId != null ? locationId : def.location.id,
+                method != null ? method : def.method,
+                clock.getDay(), clock.getTimeOfDay());
+        if (!collection.acquire(id, rec)) return false;
+        FloatingTexts.getInstance().add(player.getCenterX() - 24f, player.getY() + Player.SIZE + 10f,
+                "+ " + def.name, CodexPanel.rarityColor(def.rarity));
+        hud.showMessage("New find: " + def.name + " [" + def.rarity.label + "]  "
+                + collection.getOwnedCount() + "/" + collection.getTotalCount());
+        return true;
+    }
+
     private void handleInput() {
         // Esc：先关面板/小地图，都没有时退出
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
@@ -150,7 +175,7 @@ public class GameScreen implements Screen {
         // M 小地图开关
         if (Gdx.input.isKeyJustPressed(Input.Keys.M)) hud.toggleMinimap();
 
-        // Tab / I：收藏图鉴（背包与图鉴合一，批2 实现内容）
+        // Tab / I：背包与收藏图鉴（合一）
         if (Gdx.input.isKeyJustPressed(Input.Keys.TAB) || Gdx.input.isKeyJustPressed(Input.Keys.I)) {
             hud.togglePanel(Hud.Panel.COLLECTION);
         }
@@ -167,7 +192,20 @@ public class GameScreen implements Screen {
             else Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
         }
 
-        if (hud.isPanelOpen()) return;   // 以下为世界内操作，面板打开时屏蔽
+        // 调试：-Doasis.debug=true 启动时 F9 依次获得下一件未获得收藏品，用来验证获取流程/图鉴（批4 接入真实获取后移除）
+        if (DEBUG_KEYS && Gdx.input.isKeyJustPressed(Input.Keys.F9)) {
+            for (CollectibleDef d : CollectibleCatalog.all()) {
+                if (!collection.isOwned(d.id)) {
+                    acquireCollectible(d.id, d.location.id, "debug key (F9)");
+                    break;
+                }
+            }
+        }
+
+        if (hud.isPanelOpen()) {   // 面板打开：键盘归面板，世界内操作屏蔽
+            hud.handlePanelInput(collection);
+            return;
+        }
 
         // 1–5 切换道具
         for (int slot = 1; slot <= ToolType.values().length; slot++) {

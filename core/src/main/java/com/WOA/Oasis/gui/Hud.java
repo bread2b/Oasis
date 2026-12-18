@@ -7,7 +7,6 @@ import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 
-import com.WOA.Oasis.collect.CollectibleCategory;
 import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.island.GameClock;
 import com.WOA.Oasis.island.IslandMap;
@@ -19,7 +18,7 @@ import com.WOA.Oasis.tools.ToolType;
  *
  * 复用旧 Hud 的骨架：独立的屏幕坐标相机、先画昼夜色调再画 UI（UI 不被染色）、像素对齐、底部提示消息。
  * 内容全部是色块 + 默认字体：左上角时钟/收藏计数，底部 5 格道具栏（未获得=暗、手持=高亮），
- * Tab/I 打开的收藏图鉴面板目前只是一个占位框。批2/批3/批6 换成 ui_c 贴图与正式布局。
+ * Tab/I 打开的收藏图鉴面板见 CodexPanel（批2）。批2/批3/批6 换成 ui_c 贴图与正式布局。
  */
 public class Hud {
 
@@ -52,6 +51,7 @@ public class Hud {
     private boolean minimapVisible;
     private float playerWorldX, playerWorldY;
     private float uiTime;
+    private final CodexPanel codex = new CodexPanel();
 
     public Hud(int screenWidth, int screenHeight) {
         font.setUseIntegerPositions(true);
@@ -101,6 +101,11 @@ public class Hud {
     public boolean isPanelOpen() { return panel != Panel.NONE; }
     public void openPanel(Panel p) { panel = p == null ? Panel.NONE : p; }
     public void closePanel() { panel = Panel.NONE; }
+    /** 面板打开时的键盘输入（选择/切页签）；由 GameScreen 每帧调用 */
+    public void handlePanelInput(CollectionState collection) {
+        if (panel == Panel.COLLECTION) codex.handleInput(collection);
+    }
+
     public void togglePanel(Panel p) { panel = panel == p ? Panel.NONE : p; }
 
     public void render(SpriteBatch batch, GameClock clock, ToolBelt tools, CollectionState collection) {
@@ -119,14 +124,22 @@ public class Hud {
         batch.setColor(Color.WHITE);
         font.setColor(Color.WHITE);
         font.draw(batch, clock.format(), 12, screenHeight - 12);
-        font.draw(batch, "Collection " + collection.getOwnedCount() + "/" + CollectibleCategory.totalPlanned()
-                + "   Photos " + collection.getPhotos().size(), 12, screenHeight - 32);
+        // 收藏计数：小图标（金框 + 暗底 + 金点，批6 换正式图标）+ 7/30
+        batch.setColor(1f, 0.82f, 0.48f, 1f);
+        batch.draw(px, 12, screenHeight - 46, 14, 14);
+        batch.setColor(0.18f, 0.14f, 0.20f, 1f);
+        batch.draw(px, 14, screenHeight - 44, 10, 10);
+        batch.setColor(1f, 0.82f, 0.48f, 1f);
+        batch.draw(px, 17, screenHeight - 41, 4, 4);
+        batch.setColor(Color.WHITE);
+        font.draw(batch, collection.getOwnedCount() + "/" + collection.getTotalCount()
+                + "   Photos " + collection.getPhotos().size(), 32, screenHeight - 32);
 
         // 3) 底部道具栏
         drawToolbar(batch, px, tools);
 
         // 4) 面板
-        if (panel == Panel.COLLECTION) drawCollectionPanel(batch, px, collection);
+        if (panel == Panel.COLLECTION) codex.render(batch, font, px, collection, screenWidth, screenHeight);
 
         // 4b) 小地图（不阻挡移动）
         if (minimapVisible && minimap != null) {
@@ -199,26 +212,6 @@ public class Hud {
             case HEADLAMP -> "LAMP";
             case CAMERA -> "CAM";
         };
-    }
-
-    private void drawCollectionPanel(SpriteBatch batch, Texture px, CollectionState collection) {
-        float w = Math.min(720f, screenWidth - 80f);
-        float h = Math.min(440f, screenHeight - 160f);
-        float x = snap((screenWidth - w) / 2f);
-        float y = snap((screenHeight - h) / 2f + 30f);
-        batch.setColor(PANEL_BG);
-        batch.draw(px, x, y, w, h);
-        batch.setColor(Color.WHITE);
-
-        float ty = y + h - 16;
-        font.draw(batch, "COLLECTION  (Tab / I / Esc to close)", x + 16, ty);
-        ty -= 30;
-        for (CollectibleCategory c : CollectibleCategory.values()) {
-            font.draw(batch, c.displayName + "   0/" + c.plannedCount, x + 16, ty);   // 批2 接入真实计数与图鉴格子
-            ty -= 22;
-        }
-        font.draw(batch, "Owned: " + collection.getOwnedCount() + "   Photos: " + collection.getPhotos().size(),
-                x + 16, ty - 8);
     }
 
     private static float snap(float v) {

@@ -26,8 +26,11 @@ import java.util.List;
  */
 public final class SaveManager {
 
-    /** 存档格式版本。改格式时 +1，并在 load() 里补旧版本迁移。 */
-    public static final int VERSION = 1;
+    /**
+     * 存档格式版本。改格式时 +1，并在 load() 里补旧版本迁移。
+     * v2（批2）：AcquisitionRecord 增加 order（获得序号）。v1 存档没有 order（读成 0），load 时按顺序补。
+     */
+    public static final int VERSION = 2;
     public static final String PATH = ".oasis/collectathon-save.json";
 
     private SaveManager() {}
@@ -60,12 +63,9 @@ public final class SaveManager {
             d.tools = toolNames.toArray(new String[0]);
             d.selectedTool = tools.getSelected() == null ? null : tools.getSelected().name();
 
-            d.collectibles = collection.getRecords().toArray(new AcquisitionRecord[0]);
-            d.photos = collection.getPhotos().toArray(new String[0]);
-            d.display = collection.getDisplay().toPlacements().toArray(new DisplayLayout.Placement[0]);
+            captureCollection(d, collection);
 
-            Json json = newJson();
-            String text = json.prettyPrint(json.toJson(d, SaveData.class));
+            String text = toJson(d);
             FileHandle tmp = Gdx.files.external(PATH + ".tmp");
             tmp.writeString(text, false, "UTF-8");
             tmp.moveTo(file());
@@ -83,11 +83,7 @@ public final class SaveManager {
     public static boolean load(Player player, IslandMap map, GameClock clock, ToolBelt tools, CollectionState collection) {
         SaveData d;
         try {
-            d = newJson().fromJson(SaveData.class, file().readString("UTF-8"));
-            if (d == null) throw new IllegalStateException("empty save");
-            if (d.version < 1 || d.version > VERSION) {
-                throw new IllegalStateException("unsupported save version " + d.version);
-            }
+            d = fromJson(file().readString("UTF-8"));
         } catch (Exception e) {
             Gdx.app.error("Save", "load failed, backing up", e);
             backupBad();
@@ -104,27 +100,59 @@ public final class SaveManager {
             }
             tools.select(ToolType.byName(d.selectedTool));
 
-            collection.clear();
-            if (d.collectibles != null) {
-                for (AcquisitionRecord r : d.collectibles) collection.add(r);
-            }
-            if (d.photos != null) {
-                for (String p : d.photos) collection.addPhoto(p);
-            }
-            if (d.display != null) {
-                for (DisplayLayout.Placement p : d.display) {
-                    // 只允许展示已拥有的收藏品
-                    if (p != null && collection.isOwned(p.collectibleId)) {
-                        collection.getDisplay().place(p.slotId, p.collectibleId);
-                    }
-                }
-            }
+            applyCollection(d, collection);
             return true;
         } catch (Exception e) {
             Gdx.app.error("Save", "apply failed", e);
             backupBad();
             return false;
         }
+    }
+
+    // ---- 与 libGDX 文件系统/玩家无关的纯数据部分（headless 测试直接调用）----
+
+    static void captureCollection(SaveData d, CollectionState collection) {
+        d.collectibles = collection.getRecords().toArray(new AcquisitionRecord[0]);
+        d.photos = collection.getPhotos().toArray(new String[0]);
+        d.display = collection.getDisplay().toPlacements().toArray(new DisplayLayout.Placement[0]);
+    }
+
+    /** 清空并按存档重建收藏状态。v1 → v2：order 缺省为 0，由 add() 按读入顺序补；目录里没有的 id 丢弃。 */
+    static void applyCollection(SaveData d, CollectionState collection) {
+        collection.clear();
+        if (d.collectibles != null) {
+            for (AcquisitionRecord r : d.collectibles) {
+                if (!collection.add(r) && Gdx.app != null) {
+                    Gdx.app.log("Save", "skipped collectible record: " + (r == null ? "null" : r.collectibleId));
+                }
+            }
+        }
+        if (d.photos != null) {
+            for (String p : d.photos) collection.addPhoto(p);
+        }
+        if (d.display != null) {
+            for (DisplayLayout.Placement p : d.display) {
+                // 只允许展示已拥有的收藏品
+                if (p != null && collection.isOwned(p.collectibleId)) {
+                    collection.getDisplay().place(p.slotId, p.collectibleId);
+                }
+            }
+        }
+    }
+
+    static String toJson(SaveData d) {
+        Json json = newJson();
+        return json.prettyPrint(json.toJson(d, SaveData.class));
+    }
+
+    /** 解析并校验版本；失败抛异常 */
+    static SaveData fromJson(String text) {
+        SaveData d = newJson().fromJson(SaveData.class, text);
+        if (d == null) throw new IllegalStateException("empty save");
+        if (d.version < 1 || d.version > VERSION) {
+            throw new IllegalStateException("unsupported save version " + d.version);
+        }
+        return d;
     }
 
     private static void backupBad() {

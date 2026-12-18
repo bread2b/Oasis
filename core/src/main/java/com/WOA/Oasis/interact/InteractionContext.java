@@ -14,4 +14,11 @@ public interface InteractionContext {
     ToolBelt tools();
 
     CollectionState collection();
+
+    /**
+     * 获得一件收藏品（批3/4 的交互动作调用）：生成获取记录（当前游戏日/时间）、登记、飘字 + 提示。
+     * @param method 获取方式；null 则用目录里的默认方式
+     * @return 是否首次获得（已拥有/未知 id 返回 false，不改状态）
+     */
+    boolean acquire(String collectibleId, String locationId, String method);
 }
