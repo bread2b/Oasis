@@ -23,6 +23,8 @@ import java.util.List;
  * 批3：可切换当前场景（{@link #setMap}，主岛/沉船舱室/洞穴共用一个渲染器）；内景地形（洞穴地面、甲板、
  * 暗舱、船壳）；道具链的世界变化（{@link #setDecor}：挖开的坑、固定在锚点上的绳子、显形的宝库舱门、
  * 壁画/铭牌/暗舱宝箱）。暗舱地板在头灯没开时画成全黑（看不见里面）。
+ * 批4：码头栈道瓦片、陨坑/坠机点地面、机身残骸、塔梯、宝库门（敞开状态）与宝库内的基座/货架。
+ * 收藏品与手推车本身由 gui.WorldSprites 画，作为 extras 参与 y 排序。
  */
 public class IslandRenderer {
 
@@ -41,6 +43,7 @@ public class IslandRenderer {
     private boolean lampOn;
     private boolean ropeFixed;
     private boolean vaultRevealed;
+    private boolean vaultOpen;
     private final List<GridPoint2> holes = new ArrayList<>();
 
     public IslandRenderer(IslandMap map, Texture pixel) {
@@ -79,13 +82,15 @@ public class IslandRenderer {
      * 道具链相关的世界状态。
      * @param lampOn 头灯开着（暗舱可见）
      * @param ropeFixed 绳子已固定在悬崖锚点上（第一次攀爬后）
-     * @param vaultRevealed 3 张线索照片拍齐，宝库舱门显形
+     * @param vaultRevealed 3 张线索照片拍齐，宝库门显形
+     * @param vaultOpen 宝库门已打开（批4，画成敞开的坡道口）
      * @param dugTiles 当前场景里已挖开的埋藏点（格坐标）
      */
-    public void setDecor(boolean lampOn, boolean ropeFixed, boolean vaultRevealed, Collection<GridPoint2> dugTiles) {
+    public void setDecor(boolean lampOn, boolean ropeFixed, boolean vaultRevealed, boolean vaultOpen, Collection<GridPoint2> dugTiles) {
         this.lampOn = lampOn;
         this.ropeFixed = ropeFixed;
         this.vaultRevealed = vaultRevealed;
+        this.vaultOpen = vaultOpen;
         holes.clear();
         holes.addAll(dugTiles);
     }
@@ -230,6 +235,17 @@ public class IslandRenderer {
                 for (int i = 0; i < 2; i++) rect(b, 0x5A4129FF, px + 3 + i * 8, py + 6, 2, 2);   // 铆钉
                 if (map.tileAt(tx, ty - 1) != TileType.HULL) rect(b, 0x22170EFF, px, py, T, 4);
             }
+            case DOCK -> {
+                // 木栈道：竖向木板 + 板缝 + 系缆桩；下方露出一点水
+                shaded(b, t, v, px, py);
+                for (int i = 0; i < 4; i++) rect(b, 0x7A5634FF, px + i * 4, py, 1, T);
+                if (hash(tx, ty, 2) < 0.3f) rect(b, 0x6A4A2CFF, px + 5, py + 6, 3, 2);   // 木节
+                if (map.tileAt(tx, ty - 1).isWater()) rect(b, 0x4A341EFF, px, py, T, 3);
+                if (map.tileAt(tx - 1, ty).isWater() && ((ty & 1) == 0)) {
+                    rect(b, 0x3A2A1AFF, px + 1, py + 4, 4, 8);                      // 系缆桩
+                    rect(b, 0xD8C8A0FF, px + 1, py + 10, 4, 2);
+                }
+            }
         }
     }
 
@@ -253,7 +269,13 @@ public class IslandRenderer {
             rect(b, 0xC9A76AFF, rx - 4, y0 - 4, 10, 4);      // 底部绳圈
         }
         GridPoint2 vault = map.marker("vault");
-        if (vaultRevealed && vault != null) {
+        if (vaultRevealed && vault != null && vaultOpen) {
+            float x = vault.x * T, y = vault.y * T;
+            rect(b, 0x4A4C52FF, x, y, T, T);                 // 敞开的门框
+            rect(b, 0x0E0E12FF, x + 2, y + 1, 12, 13);       // 黑洞洞的坡道口
+            for (int i = 0; i < 3; i++) rect(b, 0x2A2A30FF, x + 3, y + 3 + i * 4, 10, 1);   // 坡道防滑条
+            rect(b, 0xF2B233FF, x, y + T - 2, T, 2);
+        } else if (vaultRevealed && vault != null) {
             float x = vault.x * T, y = vault.y * T;
             float pulse = 0.5f + 0.5f * MathUtils.sin(time * 4f);
             rect(b, 0x4A4C52FF, x, y, T, T);
@@ -290,6 +312,60 @@ public class IslandRenderer {
             rect(b, 0x4A3018FF, x + 1, y + 1, 14, 11);
             rect(b, 0x6B4A2EFF, x + 2, y + 2, 12, 6);
             rect(b, 0xC9A24AFF, x + 7, y + 6, 2, 3);       // 锁扣
+        }
+        GridPoint2 locker = map.marker("dark_locker");
+        if (locker != null && lampOn) {                    // 暗舱装备柜（潜水头盔）
+            float x = locker.x * T, y = locker.y * T;
+            rect(b, 0x3E4A4AFF, x + 2, y + 1, 12, 14);
+            rect(b, 0x2A3232FF, x + 7, y + 2, 1, 12);
+            rect(b, 0x8A9A9AFF, x + 5, y + 8, 1, 2);
+            rect(b, 0x8A9A9AFF, x + 9, y + 8, 1, 2);
+        }
+        // —— 批4：收藏地点的地面布景 ——
+        GridPoint2 crater = map.marker("crater");
+        if (crater != null) {                              // 陨坑：焦土圆坑 + 外圈翻起的土
+            float cx = (crater.x + 0.5f) * T, cy = (crater.y + 0.5f) * T;
+            for (int dy = -3; dy <= 3; dy++) {
+                for (int dx = -3; dx <= 3; dx++) {
+                    float d = (float) Math.sqrt(dx * dx + dy * dy);
+                    if (d > 3.3f) continue;
+                    int c = d > 2.6f ? 0x8A6E48FF : d > 1.6f ? 0x5A4A3AFF : 0x3A3028FF;
+                    rect(b, c, cx - T / 2f + dx * T, cy - T / 2f + dy * T, T, T);
+                }
+            }
+            float glow = 0.35f + 0.2f * MathUtils.sin(time * 2.2f);
+            b.setColor(1f, 0.45f, 0.15f, glow);            // 坑底余温
+            rect(b, cx - 6, cy - 5, 12, 9);
+        }
+        GridPoint2 crash = map.marker("crash_item");
+        if (crash != null) {                               // 坠机点：烧焦的地面 + 散落的碎片
+            for (int i = 0; i < 9; i++) {
+                float sx = (crash.x - 4 + hash(i, 1, 40) * 6) * T, sy = (crash.y - 1 + hash(i, 2, 41) * 3) * T;
+                rect(b, 0x3C3A30FF, sx, sy, 10 + hash(i, 3, 42) * 10, 4 + hash(i, 4, 43) * 5);
+            }
+            for (int i = 0; i < 6; i++) {
+                rect(b, 0x9AA0A6FF, (crash.x - 3 + hash(i, 5, 44) * 5) * T, (crash.y + hash(i, 6, 45) * 2) * T, 3, 2);
+            }
+        }
+        GridPoint2 plinth = map.marker("statue");
+        if (plinth != null) {                              // 宝库：雕像基座 + 两侧货架
+            float x = plinth.x * T, y = plinth.y * T;
+            rect(b, 0x5A5A60FF, x - 4, y - 2, T + 8, 8);
+            rect(b, 0x7A7A80FF, x - 3, y + 4, T + 6, 2);
+        }
+        for (String shelf : new String[]{"camcorder", "sonar"}) {
+            GridPoint2 p = map.marker(shelf);
+            if (p == null) continue;
+            float x = p.x * T, y = p.y * T;
+            rect(b, 0x6A5A44FF, x - 2, y + 2, T + 4, 3);
+            rect(b, 0x4A3E30FF, x - 1, y - 2, 2, 4);
+            rect(b, 0x4A3E30FF, x + T - 1, y - 2, 2, 4);
+        }
+        GridPoint2 guitar = map.marker("hall_guitar");
+        if (guitar != null) {                              // 电台站大厅的小舞台
+            float x = (guitar.x - 2) * T, y = guitar.y * T;
+            rect(b, 0x5A4636FF, x, y - 2, 4 * T, T);
+            rect(b, 0x7A5E46FF, x, y + T - 4, 4 * T, 2);
         }
         if (map.isUnderwater()) {   // 水下：缓缓上升的气泡
             for (int i = 0; i < 18; i++) {
@@ -377,6 +453,7 @@ public class IslandRenderer {
             case WATCHTOWER -> drawTower(b, px, py);
             case SHIPWRECK -> drawWreck(b, px, py);
             case RADIO_MAST -> drawMast(b, px, py);
+            case PLANE_WRECK -> drawPlaneWreck(b, px, py);
         }
         b.setColor(Color.WHITE);
     }
@@ -408,7 +485,29 @@ public class IslandRenderer {
         rect(b, 0x7C2F20FF, x + 10, y + 84, 28, 6);
         rect(b, 0x6B4D32FF, x + 4, y + 66, 3, 12);
         rect(b, 0x6B4D32FF, x + 41, y + 66, 3, 12);
-        rect(b, 0xF2B233FF, x + 20, y + 14, 8, 6);         // 木箱位置标记（崖顶宝箱，批4）
+        rect(b, 0xF2B233FF, x + 20, y + 14, 8, 6);         // 塔下木箱（潜水装备 + 3 件收藏品）
+        rect(b, 0x8A6540FF, x + 19, y + 13, 10, 2);
+        // 西侧的梯子（批4，塔顶要用绳子补上断掉的横档）
+        rect(b, 0x5A3E24FF, x - 13, y, 2, 60);
+        rect(b, 0x5A3E24FF, x - 5, y, 2, 60);
+        for (int i = 0; i < 9; i++) {
+            if (i >= 6) continue;                         // 上面三根横档断了（要用攀爬绳补）
+            rect(b, 0x7A5634FF, x - 12, y + 4 + i * 6, 8, 2);
+        }
+    }
+
+    /** 坠机点机身占位：断成两截的银灰机身 + 一侧机翼 + 红色机号条，64x16。 */
+    private void drawPlaneWreck(SpriteBatch b, float x, float y) {
+        rect(b, 0x2A2A28FF, x - 2, y - 2, 70, 4);            // 阴影
+        rect(b, 0x9AA0A6FF, x, y, 40, 12);                  // 前段机身
+        rect(b, 0x7E848AFF, x, y, 40, 3);
+        rect(b, 0x4C6A80FF, x + 4, y + 7, 6, 3);            // 舷窗
+        rect(b, 0x4C6A80FF, x + 14, y + 7, 6, 3);
+        rect(b, 0xB83A2AFF, x + 24, y + 5, 14, 2);          // 机号条
+        rect(b, 0x8A9096FF, x + 44, y + 2, 20, 9);          // 断开的尾段
+        rect(b, 0x9AA0A6FF, x + 58, y + 9, 6, 10);          // 垂尾
+        rect(b, 0xA8AEB4FF, x + 10, y + 12, 22, 5);         // 机翼（翘起）
+        rect(b, 0x2B2B2BFF, x + 40, y + 3, 4, 6);           // 断口
     }
 
     /** 沉船占位：倾斜的船体 + 折断桅杆，96x48，半没在水里。 */

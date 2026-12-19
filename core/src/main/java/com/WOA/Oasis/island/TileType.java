@@ -32,7 +32,10 @@ public enum TileType {
     /** 沉船暗舱地板：漆黑，需要头灯才能进入（门控 LIGHT，见 IslandMap#isWalkable） */
     DARK_DECK(0x3A2C20FF, false),
     /** 沉船船壳/舱壁 */
-    HULL(0x3B2A1CFF, false);
+    HULL(0x3B2A1CFF, false),
+    // —— 批4 ——
+    /** 礁湖码头木栈道（架在浅水上；推车可以走，摩托艇靠在它的西端） */
+    DOCK(0x9C7448FF, true);
 
     public final int rgba;
     public final boolean walkable;

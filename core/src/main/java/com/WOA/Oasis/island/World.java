@@ -13,7 +13,8 @@ import java.util.List;
  * 主岛上额外登记的标记点（{@link IslandMap#marker}）：
  * - "wreck_hatch"：沉船西侧（深水一侧）的舱口，站位在深水里 → 只有潜水装备能到；
  * - "climb_base" / "climb_top"：悬崖锚点下方站位 / 锚点上方第一格崖顶（攀爬的起止点）；
- * - "vault"：电台站内的宝库舱门（拍齐 3 张线索照片后显形，开启在批4）。
+ * - "vault"：电台站内的宝库门（拍齐 3 张线索照片后显形；批4 起是传送点 vault_door → 宝库内景，门控 Gate.CLUES）。
+ * 生成器登记的标记点（批4）：crash_item / crater / dock_end / boat / cart_home 与无门控收藏品的摆放格，见 IslandGenerator。
  */
 public final class World {
 
@@ -29,6 +30,7 @@ public final class World {
         maps.put(AreaId.ISLAND, island);
         maps.put(AreaId.WRECK, InteriorLayouts.build(AreaId.WRECK));
         maps.put(AreaId.CAVE, InteriorLayouts.build(AreaId.CAVE));
+        maps.put(AreaId.VAULT, InteriorLayouts.build(AreaId.VAULT));
 
         GridPoint2 anchor = island.landmarkTile(Landmark.CLIFF_ANCHOR);
         GridPoint2 base = island.approachTile(Landmark.CLIFF_ANCHOR);
@@ -49,6 +51,12 @@ public final class World {
                 AreaId.CAVE, cave.marker("entry"), Gate.LIGHT));
         portals.add(new Portal("cave_exit", AreaId.CAVE, cave.marker("entry"), 22f,
                 AreaId.ISLAND, new GridPoint2(caveDoor), Gate.NONE));
+        // 批4：宝库门（电台站西北角）。门控 = 3 张线索照片；推车可以通过（坡道门，不是舱口）
+        IslandMap vault = maps.get(AreaId.VAULT);
+        portals.add(new Portal("vault_door", AreaId.ISLAND, new GridPoint2(VAULT), 22f,
+                AreaId.VAULT, vault.marker("entry"), Gate.CLUES));
+        portals.add(new Portal("vault_exit", AreaId.VAULT, vault.marker("entry"), 22f,
+                AreaId.ISLAND, new GridPoint2(VAULT), Gate.NONE));
     }
 
     public static World create() {

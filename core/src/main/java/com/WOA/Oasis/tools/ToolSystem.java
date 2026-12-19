@@ -118,13 +118,20 @@ public final class ToolSystem {
 
     // ===================== 能力 =====================
 
-    /** 道具 → 移动能力（GameScreen#abilities 的实现） */
+    /** 道具 → 移动能力（不含宝库线索） */
     public static MoveAbilities abilitiesFor(ToolBelt tools) {
         return MoveAbilities.of(tools.has(ToolType.DIVING_GEAR), tools.has(ToolType.CLIMBING_ROPE), tools.has(ToolType.HEADLAMP));
     }
 
+    /** 道具 + 线索照片 → 移动能力（批4：3 张线索照片拍齐 → 宝库门 Gate.CLUES 可过） */
+    public static MoveAbilities abilitiesFor(ToolBelt tools, CollectionState collection) {
+        return MoveAbilities.of(tools.has(ToolType.DIVING_GEAR), tools.has(ToolType.CLIMBING_ROPE), tools.has(ToolType.HEADLAMP),
+                collection.isVaultRevealed(), false);
+    }
+
+    /** GameScreen#abilities 的基础（拖推车时 GameScreen 再套 {@link MoveAbilities#withCart()}） */
     public MoveAbilities abilities() {
-        return abilitiesFor(tools);
+        return abilitiesFor(tools, collection);
     }
 
     // ===================== 金属探测器 =====================
@@ -223,7 +230,12 @@ public final class ToolSystem {
             return "Photograph the 3 clues: cave mural, tower view, wreck nameplate (" + collection.getCluePhotoCount()
                     + "/" + PhotoSubject.clueCount() + ")";
         }
-        return "Vault located inside the radio station (marked V on the map)";
+        if (!exploration.hasFlag(ExplorationState.FLAG_VAULT_OPEN)) {
+            return "Open the vault door inside the radio station (marked V on the map)";
+        }
+        if (collection.isComplete()) return "Collection complete - 30/30! Every treasure on the island is yours";
+        return "Find the rest of the island's treasures: " + collection.getOwnedCount() + "/" + collection.getTotalCount()
+                + "  (Tab: codex hints, big finds need the hand cart)";
     }
 
     private static float dist(float ax, float ay, float bx, float by) {

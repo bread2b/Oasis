@@ -9,7 +9,9 @@ public enum AreaId {
     /** 沉船舱室：整体在水下（减速、氧气、蓝绿色调），东南角有暗舱 */
     WRECK("Shipwreck", true, true),
     /** 黑暗洞穴：全黑，靠头灯光圈 */
-    CAVE("Dark cave", true, false);
+    CAVE("Dark cave", true, false),
+    /** 电台站宝库（批4）：拍齐 3 张线索照片后从电台站西北角的门进入；手推车可以推进来 */
+    VAULT("Radio vault", true, false);
 
     public final String label;
     public final boolean interior;

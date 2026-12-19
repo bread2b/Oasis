@@ -17,7 +17,9 @@ public enum PropType {
     SHED(3, 2),
     WATCHTOWER(3, 2),
     SHIPWRECK(6, 3),
-    RADIO_MAST(1, 1);
+    RADIO_MAST(1, 1),
+    /** 批4：坠机点的机身残骸（占位绘制） */
+    PLANE_WRECK(4, 1);
 
     public final int footW, footH;
 

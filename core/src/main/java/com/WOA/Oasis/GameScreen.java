@@ -5,6 +5,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.Screen;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
@@ -15,12 +16,16 @@ import com.badlogic.gdx.utils.viewport.Viewport;
 import com.WOA.Oasis.collect.AcquisitionRecord;
 import com.WOA.Oasis.collect.CollectibleCatalog;
 import com.WOA.Oasis.collect.CollectibleDef;
+import com.WOA.Oasis.collect.CollectibleSpot;
+import com.WOA.Oasis.collect.CollectibleSpots;
 import com.WOA.Oasis.collect.CollectionState;
+import com.WOA.Oasis.collect.Milestones;
 import com.WOA.Oasis.collect.PhotoSubject;
 import com.WOA.Oasis.gui.CodexPanel;
 import com.WOA.Oasis.gui.FloatingTexts;
 import com.WOA.Oasis.gui.Hud;
 import com.WOA.Oasis.gui.Pixel;
+import com.WOA.Oasis.gui.WorldSprites;
 import com.WOA.Oasis.interact.Interactable;
 import com.WOA.Oasis.interact.InteractionContext;
 import com.WOA.Oasis.interact.InteractionSystem;
@@ -43,6 +48,7 @@ import com.WOA.Oasis.tools.ExplorationState;
 import com.WOA.Oasis.tools.ToolBelt;
 import com.WOA.Oasis.tools.ToolSystem;
 import com.WOA.Oasis.tools.ToolType;
+import com.WOA.Oasis.transport.HandCart;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -59,6 +65,9 @@ import java.util.List;
  * F5 存档，Esc 关闭面板（没有面板时退出游戏——批0 临时行为，以后改为暂停菜单）。
  * 道具用法（批3）：探测器手持即自动探测（HUD 信号表），F 挖掘（E 在附近没有交互点时也挖）；
  * 绳：E 在锚点上下攀爬，也可以直接沿锚点走；潜水：被动（可进深水）；头灯：F 开关；相机：F 拍照。
+ * 批4：30 件收藏品放进世界（CollectibleSpots → 交互点 + 占位精灵），E 拿取走 acquire 流程（飘字 + 图鉴 + 获取记录
+ * + 集齐地点/类别/全部的横幅）；手推车（HandCart）：车旁 E 挂上，挂着时附近没有别的交互点按 E 放下，大件装车后推回房门口卸下；
+ * 瞭望塔梯子脚本攀爬；电台站宝库门（3 张线索照片）通往宝库内景。
  */
 public class GameScreen implements Screen {
 
@@ -88,6 +97,8 @@ public class GameScreen implements Screen {
     private final ToolBelt tools = new ToolBelt();
     private final CollectionState collection = new CollectionState();
     private final ExplorationState exploration = new ExplorationState();
+    private final HandCart cart = new HandCart();
+    private final CollectibleSpots spots;
     private final ToolSystem toolSystem;
     private final GameClock clock = new GameClock();
     private final Hud hud;
@@ -105,6 +116,13 @@ public class GameScreen implements Screen {
     private float bumpCooldown;
     private boolean climbing;
     private boolean climbingUp;
+    /** 当前脚本移动结束时要做的事（瞭望塔梯子：到顶拿东西 → 爬下来） */
+    private Runnable scriptDone;
+
+    // 批4：世界里的收藏品与手推车精灵
+    private final List<WorldSprites.ItemSprite> itemSprites = new ArrayList<>();
+    private final Texture cartTex;
+    private final WorldSprites.CartSprite cartSprite;
 
     /** 交互动作可用的游戏状态 */
     private final InteractionContext interactionContext = new InteractionContext() {
@@ -112,12 +130,15 @@ public class GameScreen implements Screen {
         @Override public ToolBelt tools() { return tools; }
         @Override public CollectionState collection() { return collection; }
         @Override public ExplorationState exploration() { return exploration; }
+        @Override public HandCart cart() { return cart; }
         @Override public boolean acquire(String id, String locationId, String method) {
             return acquireCollectible(id, locationId, method);
         }
         @Override public boolean grantTool(ToolType tool) { return GameScreen.this.grantTool(tool); }
         @Override public void travel(Portal portal) { startTravel(portal); }
         @Override public void climb(boolean up) { startClimb(up); }
+        @Override public void parkCart() { GameScreen.this.parkCart(); }
+        @Override public void climbLadder(Runnable atTop) { startLadderClimb(atTop); }
     };
 
     public GameScreen(MainGame game) {
@@ -127,7 +148,15 @@ public class GameScreen implements Screen {
         renderer = new IslandRenderer(world.island(), Pixel.get());
         critters = Critter.defaults(Pixel.get());
         toolSystem = new ToolSystem(world, tools, collection, exploration, critters);
-        interactions = IslandInteractables.build(world, tools, collection);
+        spots = CollectibleSpots.build(world);
+        interactions = IslandInteractables.build(new IslandInteractables.Deps(world, spots, tools, collection, exploration, clock, cart));
+        for (CollectibleSpot s : spots.all()) {
+            if (s.kind == CollectibleSpot.Kind.DIG || s.kind == CollectibleSpot.Kind.CHEST) continue;   // 埋在地下 / 在箱子里
+            itemSprites.add(new WorldSprites.ItemSprite(s, Pixel.get()));
+        }
+        cartTex = new Texture(Gdx.files.internal("buildings_c/cart.png"));
+        cartTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+        cartSprite = new WorldSprites.CartSprite(cart, cartTex, Pixel.get());
         player = new Player(world.island().getSpawnX(), world.island().getSpawnY());
         hud = new Hud(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         hud.setMap(world.island());
@@ -135,7 +164,7 @@ public class GameScreen implements Screen {
         // 有 collectathon 存档就读；旧农场存档 save.json 不碰
         boolean newGame = false;
         if (SaveManager.exists()) {
-            AreaId loaded = SaveManager.load(player, world, clock, tools, collection, exploration);
+            AreaId loaded = SaveManager.load(player, world, clock, tools, collection, exploration, cart);
             if (loaded == null) {
                 resetNewGame();
                 newGame = true;
@@ -152,6 +181,7 @@ public class GameScreen implements Screen {
         if (map().isBlocked(player.getFootBox(tmpBox), abilities())) {
             player.setPosition(map().getSpawnX(), map().getSpawnY(), map());
         }
+        if (cart.isHitched()) cart.place(area, player.getFootCenterX(), player.getFootCenterY() - HandCart.ROPE);
         if (newGame) {
             hud.queueMessage("Welcome to the island!", 2.5f);
             hud.queueMessage("Your tool shed is just east of the house - grab the Metal Detector (E)", 6f);
@@ -165,7 +195,8 @@ public class GameScreen implements Screen {
 
     /** 当前移动能力：按 ToolBelt 返回（潜水装备 → canDive，攀爬绳 → canClimb，头灯 → canSeeDark）。 */
     private MoveAbilities abilities() {
-        return toolSystem.abilities();
+        MoveAbilities a = toolSystem.abilities();
+        return cart.isHitched() ? a.withCart() : a;
     }
 
     /** 新开局状态：没有任何道具，金属探测器在房子工具棚里拾取。 */
@@ -173,6 +204,7 @@ public class GameScreen implements Screen {
         tools.clear();
         collection.clear();
         exploration.clear();
+        cart.reset(world.island().marker("cart_home"));
         clock.restore(1, GameClock.START_HOUR / 24f * GameClock.DAY_LENGTH_SECONDS);
         enterArea(AreaId.ISLAND);
         player.setPosition(map().getSpawnX(), map().getSpawnY(), map());
@@ -202,6 +234,7 @@ public class GameScreen implements Screen {
             case ISLAND -> ScreenUtils.clear(0.06f, 0.18f, 0.28f, 1f);   // 地图外 = 深海色
             case WRECK -> ScreenUtils.clear(0.02f, 0.06f, 0.09f, 1f);
             case CAVE -> ScreenUtils.clear(0f, 0f, 0f, 1f);
+            case VAULT -> ScreenUtils.clear(0.03f, 0.03f, 0.04f, 1f);
         }
         viewport.apply();
         updateDecor();
@@ -212,6 +245,7 @@ public class GameScreen implements Screen {
         entities.clear();
         entities.add(player);
         if (area == AreaId.ISLAND) for (Critter c : critters) entities.add(c);
+        addWorldItems();
         renderer.renderEntities(game.batch, camera, entities, area == AreaId.ISLAND ? clock.getDarkness() : 1f);
         FloatingTexts.getInstance().render(game.batch);
         game.batch.end();
@@ -223,11 +257,18 @@ public class GameScreen implements Screen {
     /** 一个固定逻辑帧 */
     private void step() {
         boolean canMove = !hud.isPanelOpen() && pendingTravel == null;
+        player.setSpeedMultiplier(cart.speedFactor());
         player.update(map(), abilities(), canMove);
         if (climbing && !player.isScripted()) {
             climbing = false;
             hud.showMessage(climbingUp ? "You haul yourself onto the cliff top" : "Back at the foot of the cliff");
         }
+        if (scriptDone != null && !player.isScripted()) {
+            Runnable r = scriptDone;
+            scriptDone = null;
+            r.run();
+        }
+        cart.follow(area, player.getFootCenterX(), player.getFootCenterY());
         TileType under = map().tileAt(IslandMap.toTile(player.getFootCenterX()), IslandMap.toTile(player.getFootCenterY()));
         player.setSubmerged(area == AreaId.ISLAND && under == TileType.DEEP_WATER);
         if (under == TileType.CLIFF_ANCHOR && tools.has(ToolType.CLIMBING_ROPE)
@@ -272,7 +313,12 @@ public class GameScreen implements Screen {
         FloatingTexts.getInstance().add(player.getCenterX() - 24f, player.getY() + Player.SIZE + 10f,
                 "+ " + def.name, CodexPanel.rarityColor(def.rarity));
         hud.queueMessage("New find: " + def.name + " [" + def.rarity.label + "]  "
-                + collection.getOwnedCount() + "/" + collection.getTotalCount(), 3f);
+                + collection.getOwnedCount() + "/" + collection.getTotalCount() + "   (Tab: codex)", 3f);
+        hud.pulseCount();
+        for (Milestones.Milestone m : Milestones.after(collection, id)) {
+            boolean big = m.type == Milestones.Type.COMPLETE;
+            hud.queueBanner(m.title, m.subtitle, big ? 8f : 4f, big);
+        }
         return true;
     }
 
@@ -305,13 +351,16 @@ public class GameScreen implements Screen {
         AreaId from = area;
         enterArea(p.to);
         player.setPosition(IslandMap.playerXForTile(p.arrival.x), IslandMap.playerYForTile(p.arrival.y), map());
+        if (cart.isHitched()) cart.place(p.to, player.getFootCenterX(), player.getFootCenterY() - HandCart.ROPE);
         snapCamera();
         switch (p.to) {
             case WRECK -> hud.showMessage("You slip through the hatch. Watch your air!", 4f);
             case CAVE -> hud.showMessage(tools.isHeadlampOn()
                     ? "Your headlamp cuts through the dark"
                     : "Pitch black. Switch your Headlamp on (4, then F)", 4f);
-            case ISLAND -> hud.showMessage(from == AreaId.WRECK ? "You surface and gulp fresh air" : "Back in the daylight", 3f);
+            case VAULT -> hud.showMessage("Fluorescent tubes flicker on. Shelves... and a statue under a dust sheet", 4f);
+            case ISLAND -> hud.showMessage(from == AreaId.WRECK ? "You surface and gulp fresh air"
+                    : from == AreaId.VAULT ? "Back up in the radio station" : "Back in the daylight", 3f);
         }
     }
 
@@ -333,6 +382,45 @@ public class GameScreen implements Screen {
         }
     }
 
+    /** 瞭望塔梯子（批4）：爬到塔顶平台 → atTop（拿气象装置）→ 爬下来。脚本移动期间画在塔前面。 */
+    private void startLadderClimb(Runnable atTop) {
+        if (player.isScripted() || pendingTravel != null) return;
+        GridPoint2 foot = CollectibleSpots.ladderTile(world.island());
+        float bx = IslandMap.playerXForTile(foot.x), by = IslandMap.playerYForTile(foot.y);
+        float topY = by + 52f, deckX = bx + 22f;
+        player.setSortBias(120f);
+        player.startScript(new float[][] {{bx, by}, {bx, topY}, {deckX, topY + 4f}}, CLIMB_SPEED);
+        hud.showMessage("You loop the rope over the platform rail where the top rungs are missing...");
+        scriptDone = () -> {
+            if (atTop != null) atTop.run();
+            player.startScript(new float[][] {{bx, topY}, {bx, by}}, CLIMB_SPEED);
+            scriptDone = () -> player.setSortBias(0f);
+        };
+    }
+
+    /** 在玩家脚下放下推车（挂着时） */
+    private void parkCart() {
+        if (!cart.isHitched()) return;
+        cart.unhitch(map(), player.getFootCenterX(), player.getFootCenterY());
+        hud.showMessage(cart.isLoaded() ? "Cart parked (still loaded: " + nameOf(cart.getLoad()) + ")" : "Cart parked");
+    }
+
+    private void hitchCart() {
+        if (map().isBlocked(player.getFootBox(tmpBox), abilities().withCart())) {
+            hud.showMessage("Step onto dry, open ground to take the cart handles");
+            return;
+        }
+        cart.hitch();
+        hud.showMessage(cart.isLoaded()
+                ? "Cart hitched - haul the " + nameOf(cart.getLoad()) + " to your front door"
+                : "Cart hitched. Big finds go on it (E beside one). E with nothing nearby parks it", 4f);
+    }
+
+    private static String nameOf(String collectibleId) {
+        CollectibleDef d = CollectibleCatalog.get(collectibleId);
+        return d == null ? String.valueOf(collectibleId) : d.name;
+    }
+
     private void updateOxygen() {
         if (area != AreaId.WRECK || pendingTravel != null) return;
         oxygen -= FIXED_STEP / OXYGEN_SECONDS;
@@ -350,6 +438,14 @@ public class GameScreen implements Screen {
         float px = player.getFootCenterX() + player.getFacingDx() * 12f;
         float py = player.getFootCenterY() + player.getFacingDy() * 10f;
         int tx = IslandMap.toTile(px), ty = IslandMap.toTile(py);
+        TileType ahead = map().tileAt(tx, ty);
+        if (cart.isHitched() && (ahead.isWater() || ahead == TileType.CLIFF_ANCHOR)) {
+            hud.showMessage(ahead == TileType.CLIFF_ANCHOR
+                    ? "You can't haul a cart up a cliff - park it first (E)"
+                    : "The cart's wheels would sink - it can't go into water. Park it (E) to wade in", 3f);
+            bumpCooldown = 3f;
+            return;
+        }
         Gate gate = map().gateAt(tx, ty);
         if (gate == Gate.NONE) return;
         String text;
@@ -359,7 +455,7 @@ public class GameScreen implements Screen {
                 case CLIMB -> "Sheer cliff - a Climbing Rope would get you up these anchors";
                 case LIGHT -> area == AreaId.WRECK ? "A pitch-black hold - you need a Headlamp to find your way"
                         : "Too dark to go in - you need a Headlamp";
-                case NONE -> null;
+                case NONE, CLUES -> null;
             };
         } else if (map().tileAt(tx, ty) == TileType.CAVE_ENTRANCE) {
             text = "Press E to enter the cave";
@@ -394,7 +490,8 @@ public class GameScreen implements Screen {
 
         // F5 存档
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
-            hud.showMessage(SaveManager.save(player, area, clock, tools, collection, exploration) ? "Game saved" : "Save failed!");
+            if (player.isScripted() || pendingTravel != null) hud.showMessage("Can't save while climbing or moving between areas");
+            else hud.showMessage(SaveManager.save(player, area, clock, tools, collection, exploration, cart) ? "Game saved" : "Save failed!");
         }
 
         // Ctrl+Enter 全屏切换（沿用旧版）
@@ -404,7 +501,7 @@ public class GameScreen implements Screen {
             else Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
         }
 
-        // 调试：-Doasis.debug=true 启动时 F9 依次获得下一件未获得收藏品，用来验证获取流程/图鉴（批4 接入真实获取后移除）
+        // 调试：只有 -Doasis.debug=true 启动时 F9 才生效（默认关），依次获得下一件未获得收藏品，用来验证图鉴/横幅
         if (DEBUG_KEYS && Gdx.input.isKeyJustPressed(Input.Keys.F9)) {
             for (CollectibleDef d : CollectibleCatalog.all()) {
                 if (!collection.isOwned(d.id)) {
@@ -432,18 +529,45 @@ public class GameScreen implements Screen {
         // F 使用当前道具
         if (Gdx.input.isKeyJustPressed(Input.Keys.F)) useSelectedTool();
 
-        // E 交互：触发玩家附近最近的交互点；附近没有且手持探测器时挖掘
+        // E 交互：最近的交互点 / 挂上推车 / 放下推车 / 手持探测器时挖掘（优先级见 resolveE）
         if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
             Interactable target = nearestInteractable();
-            if (target != null) {
-                player.playAction();
-                target.trigger(interactionContext);
-            } else if (tools.isSelected(ToolType.METAL_DETECTOR)) {
-                dig();
-            } else {
-                hud.showMessage("Nothing to interact with here");
+            switch (resolveE(target)) {
+                case TARGET -> {
+                    player.playAction();
+                    target.trigger(interactionContext);
+                }
+                case HITCH -> hitchCart();
+                case PARK -> parkCart();
+                case DIG -> dig();
+                case NONE -> hud.showMessage(isDarkHere()
+                        ? "It's pitch black - switch your Headlamp on (4, then F) to see what's here"
+                        : "Nothing to interact with here");
             }
         }
+    }
+
+    private enum EAction { TARGET, HITCH, PARK, DIG, NONE }
+
+    /**
+     * E 键做什么：推车就在手边（没挂）且比最近的交互点更近 → 挂上；有交互点 → 交互点；挂着推车 → 放下；
+     * 手持探测器 → 挖；否则无事可做。
+     */
+    private EAction resolveE(Interactable target) {
+        float fx = player.getFootCenterX(), fy = player.getFootCenterY();
+        if (cart.canHitch(area, fx, fy)) {
+            float dx = cart.getX() - fx, dy = cart.getY() - fy;
+            if (target == null || dx * dx + dy * dy < target.distanceSq(fx, fy)) return EAction.HITCH;
+        }
+        if (target != null) return EAction.TARGET;
+        if (cart.isHitched()) return EAction.PARK;
+        if (tools.isSelected(ToolType.METAL_DETECTOR)) return EAction.DIG;
+        return EAction.NONE;
+    }
+
+    /** 洞穴/沉船里没开头灯（宝库有日光灯） */
+    private boolean isDarkHere() {
+        return (area == AreaId.CAVE || area == AreaId.WRECK) && !tools.isHeadlampOn();
     }
 
     private static String usageHint(ToolType t) {
@@ -538,7 +662,24 @@ public class GameScreen implements Screen {
             if (s.area == area && exploration.isDug(s.id)) dugTiles.add(new GridPoint2(s.tx, s.ty));
         }
         renderer.setDecor(tools.isHeadlampOn(), exploration.hasFlag(ExplorationState.FLAG_ROPE_FIXED),
-                collection.isVaultRevealed(), dugTiles);
+                collection.isVaultRevealed(), exploration.hasFlag(ExplorationState.FLAG_VAULT_OPEN), dugTiles);
+    }
+
+    /** 当前场景里此刻看得见、还没拿到（也不在推车上）的收藏品 + 手推车，加入 y 排序实体 */
+    private void addWorldItems() {
+        boolean night = IslandInteractables.isNight(clock), lamp = tools.isHeadlampOn();
+        float t = renderer.getTime();
+        for (WorldSprites.ItemSprite s : itemSprites) {
+            CollectibleSpot sp = s.spot;
+            if (sp.area != area || collection.isOwned(sp.collectibleId) || cart.isCarrying(sp.collectibleId)) continue;
+            if (!sp.isVisible(night, lamp)) continue;
+            s.setTime(t);
+            entities.add(s);
+        }
+        if (cart.getArea() == area) {
+            cartSprite.setTime(t);
+            entities.add(cartSprite);
+        }
     }
 
     /** 每帧：头顶提示（E 交互 / F 拍照 / F 挖掘）、光照层、探测器、氧气、目标 */
@@ -554,7 +695,11 @@ public class GameScreen implements Screen {
         if (!hud.isPanelOpen() && !player.isScripted() && pendingTravel == null) {
             StringBuilder sb = new StringBuilder();
             Interactable near = nearestInteractable();
-            if (near != null) sb.append("E: ").append(near.getPrompt());
+            switch (resolveE(near)) {
+                case TARGET -> sb.append("E: ").append(near.getPrompt());
+                case HITCH -> sb.append("E: Hitch the hand cart").append(cart.isLoaded() ? " (" + nameOf(cart.getLoad()) + ")" : "");
+                case PARK, DIG, NONE -> { }
+            }
             if (tools.isSelected(ToolType.CAMERA)) {
                 ToolSystem.PhotoSpot spot = toolSystem.photoTarget(area, fx, fy, renderer.getTime());
                 if (spot != null) {
@@ -591,14 +736,32 @@ public class GameScreen implements Screen {
                 tmpTint.set(0.02f, 0.12f, 0.20f, 0.55f);
                 if (lamp) holeR = LAMP_RADIUS * 1.1f * scale * flicker;
             }
+            case VAULT -> {   // 日光灯管忽明忽暗
+                float buzz = MathUtils.sin(renderer.getTime() * 17f) > 0.93f ? 0.15f : 0f;
+                tmpTint.set(0.04f, 0.05f, 0.08f, 0.35f + buzz);
+                if (lamp) holeR = LAMP_RADIUS * 1.2f * scale * flicker;
+            }
         }
         float lx = (player.getCenterX() - camX0) * scale, ly = (player.getY() + 14f - camY0) * scale;
         hud.setLighting(tmpTint, lx, ly, holeR);
 
         hud.setDetector(tools.isSelected(ToolType.METAL_DETECTOR), toolSystem.signal(area, fx, fy));
         hud.setOxygen(area == AreaId.WRECK ? oxygen : -1f);
-        hud.setObjective(toolSystem.objective());
-        hud.setAreaLabel(area == AreaId.WRECK ? "SHIPWRECK - underwater" : area == AreaId.CAVE ? "DARK CAVE" : null);
+        hud.setObjective(cart.isLoaded()
+                ? "Haul the " + nameOf(cart.getLoad()) + " home to your front door (E there to unload)"
+                : toolSystem.objective());
+        hud.setAreaLabel(switch (area) {
+            case WRECK -> "SHIPWRECK - underwater";
+            case CAVE -> "DARK CAVE";
+            case VAULT -> "RADIO VAULT";
+            case ISLAND -> null;
+        });
+        hud.setCartStatus(cart.isHitched()
+                ? "hitched" + (cart.isLoaded() ? " - " + nameOf(cart.getLoad()) : " - empty") + "  (slow; no water/cliffs/caves)"
+                : cart.isLoaded() ? "parked with the " + nameOf(cart.getLoad()) + (cart.getArea() == AreaId.ISLAND ? " (M: map)" : " in the " + cart.getArea().label)
+                : cart.getArea() != AreaId.ISLAND ? "parked in the " + cart.getArea().label : null);
+        hud.setCartMapPos(cart.getArea() == AreaId.ISLAND ? cart.getX() : Float.NaN,
+                cart.getArea() == AreaId.ISLAND ? cart.getY() : Float.NaN);
         hud.setVaultRevealed(collection.isVaultRevealed());
     }
 
@@ -629,6 +792,7 @@ public class GameScreen implements Screen {
     public CollectionState getCollection() { return collection; }
     public ExplorationState getExploration() { return exploration; }
     public GameClock getClock() { return clock; }
+    public HandCart getCart() { return cart; }
 
     @Override
     public void resize(int width, int height) {
@@ -646,6 +810,7 @@ public class GameScreen implements Screen {
     public void dispose() {
         player.dispose();
         renderer.dispose();
+        cartTex.dispose();
         hud.dispose();
     }
 }

@@ -37,6 +37,14 @@ public class SaveData {
     // 探索进度（v3）
     /** 已挖开的埋藏点 id */
     public String[] dugSites;
-    /** 世界旗标（如 rope_fixed） */
+    /** 世界旗标（如 rope_fixed、vault_open） */
     public String[] flags;
+
+    // 手推车（v4）：cartArea == null 表示存档里没有推车信息（v1–v3），读档时放回房子旁
+    public String cartArea;
+    /** 推车着地点中心（世界像素） */
+    public float cartX, cartY;
+    public boolean cartHitched;
+    /** 车上的大型收藏品 id，null = 空车 */
+    public String cartLoad;
 }

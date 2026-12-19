@@ -63,6 +63,27 @@ public class CollectionState {
         return CollectibleCatalog.count(category);
     }
 
+    /** 某获取地点已拥有的件数（批4：集齐地点提示） */
+    public int getOwnedCount(CollectLocation location) {
+        int n = 0;
+        for (String id : owned.keySet()) if (CollectibleCatalog.get(id).location == location) n++;
+        return n;
+    }
+
+    public int getTotalCount(CollectLocation location) {
+        int n = 0;
+        for (CollectibleDef d : CollectibleCatalog.all()) if (d.location == location) n++;
+        return n;
+    }
+
+    public boolean isLocationComplete(CollectLocation location) {
+        return getOwnedCount(location) >= getTotalCount(location);
+    }
+
+    public boolean isCategoryComplete(CollectibleCategory category) {
+        return getOwnedCount(category) >= getTotalCount(category);
+    }
+
     public int getOwnedCount(Rarity rarity) {
         int n = 0;
         for (String id : owned.keySet()) if (CollectibleCatalog.get(id).rarity == rarity) n++;

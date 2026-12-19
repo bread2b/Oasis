@@ -29,6 +29,7 @@ import com.WOA.Oasis.tools.ToolType;
  * - 道具栏用 ui_c/toolbar.png（截前 5 格）+ ui_c/slot_select.png，图标见 {@link ToolIcons}，未获得=暗剪影 + “?”，新道具闪烁；
  * - 金属探测器信号表（手持时显示，LCD 风格 10 段，颜色随强度从绿到红，指示灯闪烁频率随强度变快）；
  * - 氧气条（沉船舱室里）、左上角“目标”一行（教程引导）、相册面板（P）。
+ * 批4：收藏计数带百分比并在新获得时闪一下；手推车状态行；里程碑大字横幅（集齐地点 / 类别 / 30/30）。
  */
 public class Hud {
 
@@ -89,6 +90,14 @@ public class Hud {
     private ToolType flashTool;
     private float flashTimer;
 
+    // 批4：手推车状态、里程碑横幅（集齐地点/类别/全部）
+    private String cartStatus;
+    private String bannerTitle, bannerSub;
+    private float bannerTimer, bannerSeconds;
+    private boolean bannerGold;
+    private final ArrayDeque<Object[]> bannerQueue = new ArrayDeque<>();
+    private float countPulse;
+
     public Hud(int screenWidth, int screenHeight) {
         font.setUseIntegerPositions(true);
         toolbarTex = new Texture(Gdx.files.internal("ui_c/toolbar.png"));
@@ -136,7 +145,34 @@ public class Hud {
         }
         if (flashTimer > 0f) flashTimer -= delta;
         if (flashAlpha > 0f) flashAlpha = Math.max(0f, flashAlpha - delta * 4f);
+        if (countPulse > 0f) countPulse = Math.max(0f, countPulse - delta);
+        if (bannerTimer > 0f) bannerTimer -= delta;
+        if (bannerTimer <= 0f && !bannerQueue.isEmpty()) {
+            Object[] n = bannerQueue.pollFirst();
+            bannerTitle = (String) n[0];
+            bannerSub = (String) n[1];
+            bannerSeconds = bannerTimer = (Float) n[2];
+            bannerGold = (Boolean) n[3];
+        }
     }
+
+    /**
+     * 屏幕中上方的大字横幅（集齐地点/类别/全部收藏时），排队依次显示。
+     * @param gold 金色（30/30 完成）否则橙黄
+     */
+    public void queueBanner(String title, String subtitle, float seconds, boolean gold) {
+        bannerQueue.addLast(new Object[]{title, subtitle, seconds, gold});
+    }
+
+    /** 收藏计数跳一下（新获得时） */
+    public void pulseCount() { countPulse = 0.8f; }
+
+    /** 手推车状态行（左上，目标行下面）；null = 不显示 */
+    public void setCartStatus(String text) { cartStatus = text; }
+
+    /** 手推车在主岛上的位置（小地图标记）；NaN = 不在主岛 */
+    public void setCartMapPos(float x, float y) { cartMapX = x; cartMapY = y; }
+    private float cartMapX = Float.NaN, cartMapY = Float.NaN;
 
     /** 交互提示：text 为 null 则不显示（完整文字，如 "E: Open crate"，可多行）；(screenX, screenY) 是底边中点。 */
     public void setPrompt(String text, float screenX, float screenY) {
@@ -248,15 +284,25 @@ public class Hud {
         batch.setColor(1f, 0.82f, 0.48f, 1f);
         batch.draw(px, 17, screenHeight - 41, 4, 4);
         batch.setColor(Color.WHITE);
+        if (countPulse > 0f && ((int) (countPulse * 8f) & 1) == 0) font.setColor(ACCENT);
         font.draw(batch, collection.getOwnedCount() + "/" + collection.getTotalCount()
+                + " (" + collection.getCompletionPercent() + "%)"
                 + "   Photos " + collection.getPhotos().size() + "   Clues " + collection.getCluePhotoCount() + "/3",
                 32, screenHeight - 32);
+        font.setColor(Color.WHITE);
         if (objective != null) {
             font.setColor(ACCENT);
             font.draw(batch, "GOAL", 12, screenHeight - 58);
             font.setColor(Color.WHITE);
             font.draw(batch, objective, 56, screenHeight - 58);
         }
+        if (cartStatus != null) {
+            font.setColor(ACCENT);
+            font.draw(batch, "CART", 12, screenHeight - 78);
+            font.setColor(Color.WHITE);
+            font.draw(batch, cartStatus, 56, screenHeight - 78);
+        }
+        if (bannerTimer > 0f && bannerTitle != null) drawBanner(batch, px);
         if (areaLabel != null) {
             layout.setText(font, areaLabel);
             font.setColor(ACCENT);
@@ -276,7 +322,8 @@ public class Hud {
         // 4b) 小地图（不阻挡移动；内景里没有）
         if (minimapVisible && minimap != null) {
             if (minimapAvailable) {
-                minimap.render(batch, font, px, screenWidth, screenHeight, playerWorldX, playerWorldY, uiTime, vaultRevealed);
+                minimap.render(batch, font, px, screenWidth, screenHeight, playerWorldX, playerWorldY, uiTime, vaultRevealed,
+                        cartMapX, cartMapY);
             } else {
                 font.setColor(TEXT_DIM);
                 font.draw(batch, "No map here (M)", screenWidth - 140, screenHeight - 60);
@@ -410,6 +457,36 @@ public class Hud {
         String txt = sig <= 0f ? "NO SIGNAL" : ready ? "DIG HERE  [F]" : "SIGNAL " + Math.round(sig * 100f) + "%";
         font.draw(batch, txt, x + 14, y + 24);
         font.getData().setScale(1f);
+        font.setColor(Color.WHITE);
+        batch.setColor(Color.WHITE);
+    }
+
+    private void drawBanner(SpriteBatch batch, Texture px) {
+        float age = bannerSeconds - bannerTimer;
+        float a = Math.min(1f, Math.min(age / 0.3f, bannerTimer / 0.5f));
+        font.getData().setScale(2f);
+        layout.setText(font, bannerTitle);
+        float tw = layout.width, th = layout.height;
+        font.getData().setScale(1f);
+        float sw = 0f;
+        if (bannerSub != null) { layout.setText(font, bannerSub); sw = layout.width; }
+        float w = Math.max(tw, sw) + 40f, h = th + (bannerSub != null ? 34f : 20f);
+        float x = snap((screenWidth - w) / 2f), y = snap(screenHeight * 0.68f);
+        batch.setColor(0.06f, 0.05f, 0.08f, 0.82f * a);
+        batch.draw(px, x, y, w, h);
+        if (bannerGold) batch.setColor(1f, 0.85f, 0.3f, a);
+        else batch.setColor(0.95f, 0.65f, 0.25f, a);
+        batch.draw(px, x, y, w, 3f);
+        batch.draw(px, x, y + h - 3f, w, 3f);
+        font.getData().setScale(2f);
+        if (bannerGold) font.setColor(1f, 0.88f, 0.35f, a);
+        else font.setColor(1f, 0.82f, 0.48f, a);
+        font.draw(batch, bannerTitle, snap((screenWidth - tw) / 2f), y + h - 10f);
+        font.getData().setScale(1f);
+        if (bannerSub != null) {
+            font.setColor(1f, 1f, 1f, a);
+            font.draw(batch, bannerSub, snap((screenWidth - sw) / 2f), y + 18f);
+        }
         font.setColor(Color.WHITE);
         batch.setColor(Color.WHITE);
     }

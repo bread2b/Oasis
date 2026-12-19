@@ -5,7 +5,9 @@ import com.badlogic.gdx.math.GridPoint2;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 岛屿程序化生成（纯算术哈希噪声，固定种子 → 每次完全一致，与 JVM/平台无关）。
@@ -38,6 +40,16 @@ final class IslandGenerator {
     private static final int WRECK_X = 20, WRECK_Y = 37;
     private static final int STATION_X0 = 55, STATION_Y0 = 53, STATION_X1 = 66, STATION_Y1 = 59;
     private static final int GARAGE_X0 = 69, GARAGE_Y0 = 49, GARAGE_X1 = 74, GARAGE_Y1 = 52;
+    // 批4：坠机点（丛林里砸出的空地，紧挨西侧小径北边）、陨坑（主干小径西侧的焦土圆坑）、礁湖码头、手推车停放点
+    private static final int[] CRASH_CLEARING = {41, 29, 48, 33};
+    private static final int FUSELAGE_X = 42, FUSELAGE_Y = 32;
+    private static final GridPoint2 CRASH_ITEM = new GridPoint2(46, 30);
+    private static final GridPoint2 CRATER = new GridPoint2(60, 39);
+    private static final double CRATER_R = 3.3;
+    private static final int[] CRATER_LINK = {61, 38, 64, 40};   // 陨坑东缘接到主干小径
+    private static final int[] DOCK = {27, 42, 31, 43};         // 栈道（架在礁湖东岸浅水上）
+    private static final GridPoint2 BOAT = new GridPoint2(25, 42);
+    private static final GridPoint2 CART_HOME = new GridPoint2(55, 18);
 
     private final long seed;
     final TileType[][] tile = new TileType[W][H];
@@ -46,6 +58,10 @@ final class IslandGenerator {
     final List<Prop> props = new ArrayList<>();
     final EnumMap<Landmark, GridPoint2> mark = new EnumMap<>(Landmark.class);
     final EnumMap<Landmark, GridPoint2> approach = new EnumMap<>(Landmark.class);
+    /** 生成时登记的命名标记点（批4：坠机点、陨坑、码头、摩托艇、推车停放点） */
+    final Map<String, GridPoint2> markers = new HashMap<>();
+    /** 不刷树/石头的矩形（批4 的空地、停放点） */
+    private final List<int[]> noScatter = new ArrayList<>();
 
     private final boolean[][] land = new boolean[W][H];
     private final int[][] distToWater = new int[W][H];   // 陆地：到最近水格的切比雪夫距离（上限 9）
@@ -64,6 +80,7 @@ final class IslandGenerator {
         buildRuins();
         locateLandmarks();
         carvePaths();
+        carveFeatures();
         placeStructures();
         scatterBoulders();
         scatterTrees();
@@ -286,6 +303,61 @@ final class IslandGenerator {
         }
     }
 
+    /**
+     * 批4 的收藏地点地形：坠机点空地（密林砸开）、陨坑（圆形空地 + 接到主干小径的缺口）、礁湖码头栈道。
+     * 都是无道具可达的自由地点（headless 测试校验），推车也能到（码头是木栈道不是水）。
+     */
+    private void carveFeatures() {
+        clear(CRASH_CLEARING);
+        noScatter.add(new int[]{CRASH_CLEARING[0] - 1, CRASH_CLEARING[1], CRASH_CLEARING[2] + 1, CRASH_CLEARING[3] + 1});
+        markers.put("crash_item", new GridPoint2(CRASH_ITEM));
+
+        int r = (int) Math.ceil(CRATER_R);
+        for (int x = CRATER.x - r; x <= CRATER.x + r; x++) {
+            for (int y = CRATER.y - r; y <= CRATER.y + r; y++) {
+                double dx = x - CRATER.x, dy = y - CRATER.y;
+                if (dx * dx + dy * dy <= CRATER_R * CRATER_R && tileOrNull(x, y) == TileType.JUNGLE) set(x, y, TileType.GRASS);
+            }
+        }
+        clear(CRATER_LINK);
+        noScatter.add(new int[]{CRATER.x - r - 1, CRATER.y - r - 1, CRATER.x + r + 1, CRATER.y + r + 1});
+        markers.put("crater", new GridPoint2(CRATER));
+
+        fill(DOCK, TileType.DOCK);
+        markers.put("dock_end", new GridPoint2(DOCK[0], DOCK[1]));
+        markers.put("boat", new GridPoint2(BOAT));
+
+        noScatter.add(new int[]{CART_HOME.x - 2, CART_HOME.y - 2, CART_HOME.x + 1, CART_HOME.y + 2});
+        markers.put("cart_home", new GridPoint2(CART_HOME));
+
+        // 无门控收藏品在主岛上的摆放格（CollectibleSpots 按名字取）；周围不刷树石，保证站得上去
+        spot("yard_crate", 63, 21);        // 房子旁的木箱（木箱本身在 placeStructures）
+        spot("beach_watch", 25, 24);       // 西海滩漂流木堆
+        spot("beach_conch", 68, 12);       // 南岸沙滩
+        spot("jungle_butterfly", 40, 45);  // 礁湖小径北侧的丛林空地（夜里才出现）
+        spot("garage_scooter", 71, 51);    // 车库遗迹里
+        spot("garage_arcade", 73, 50);
+        spot("hall_tv", 65, 57);           // 电台站大厅东侧
+        spot("hall_guitar", 61, 58);       // 电台站大厅北侧的小舞台
+    }
+
+    private void spot(String name, int x, int y) {
+        markers.put(name, new GridPoint2(x, y));
+        noScatter.add(new int[]{x - 1, y - 1, x + 1, y + 1});
+    }
+
+    /** 矩形内的密林 → 草地（不动别的地形） */
+    private void clear(int[] r) {
+        for (int x = r[0]; x <= r[2]; x++) {
+            for (int y = r[1]; y <= r[3]; y++) if (tileOrNull(x, y) == TileType.JUNGLE) set(x, y, TileType.GRASS);
+        }
+    }
+
+    private boolean inNoScatter(int x, int y) {
+        for (int[] r : noScatter) if (inRect(x, y, r)) return true;
+        return false;
+    }
+
     private void carveLine(int x0, int y0, int x1, int y1) {
         int n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
         for (int i = 0; i <= n; i++) {
@@ -332,6 +404,8 @@ final class IslandGenerator {
 
         GridPoint2 cache = mark.get(Landmark.BEACH_CACHE);
         addProp(PropType.PALM, cache.x, cache.y);
+
+        addProp(PropType.PLANE_WRECK, FUSELAGE_X, FUSELAGE_Y);   // 批4：坠机点机身
     }
 
     private boolean nearTile(int x, int y, TileType t, int r) {
@@ -361,6 +435,7 @@ final class IslandGenerator {
                 Region r = region[x][y];
                 if (r != Region.JUNGLE && r != Region.MEADOW && r != Region.BEACH) continue;
                 if (hash01(x, y, 31) >= 0.010) continue;
+                if (inNoScatter(x, y)) continue;
                 if (nearTile(x, y, TileType.PATH, 2) || nearSolid(x, y, 2) || nearKeyPoint(x, y, 4)) continue;
                 tile[x][y] = TileType.ROCK;
             }
@@ -377,6 +452,7 @@ final class IslandGenerator {
                 boolean wantPalm = t == TileType.SAND && r == Region.BEACH && distToWater[x][y] >= 2 && roll < 0.08;
                 boolean wantTree = t == TileType.GRASS && ((r == Region.JUNGLE && roll < 0.14) || (r == Region.MEADOW && roll < 0.03));
                 if (!wantPalm && !wantTree) continue;
+                if (inNoScatter(x, y)) continue;
                 if (nearTile(x, y, TileType.PATH, 1) || nearSolid(x, y, 2) || nearKeyPoint(x, y, 3)) continue;
                 PropType type = wantPalm || hash01(x, y, 78) < 0.5 ? PropType.PALM : PropType.MANGO;
                 addProp(type, x, y);

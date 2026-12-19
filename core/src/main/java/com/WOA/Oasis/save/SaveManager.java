@@ -7,15 +7,20 @@ import com.badlogic.gdx.utils.JsonWriter;
 
 import com.WOA.Oasis.Player;
 import com.WOA.Oasis.collect.AcquisitionRecord;
+import com.WOA.Oasis.collect.CollectibleCatalog;
+import com.WOA.Oasis.collect.CollectibleDef;
 import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.collect.DisplayLayout;
 import com.WOA.Oasis.collect.PhotoRecord;
 import com.WOA.Oasis.island.AreaId;
 import com.WOA.Oasis.island.GameClock;
+import com.WOA.Oasis.island.IslandMap;
+import com.WOA.Oasis.island.MoveAbilities;
 import com.WOA.Oasis.island.World;
 import com.WOA.Oasis.tools.ExplorationState;
 import com.WOA.Oasis.tools.ToolBelt;
 import com.WOA.Oasis.tools.ToolType;
+import com.WOA.Oasis.transport.HandCart;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -34,8 +39,10 @@ public final class SaveManager {
      * v2（批2）：AcquisitionRecord 增加 order（获得序号）。v1 存档没有 order（读成 0），load 时按顺序补。
      * v3（批3）：area（所在场景）、headlampOn、photoLog（照片 + 拍摄时间）、dugSites（已挖埋藏点）、flags（世界旗标）。
      * v1/v2 存档：area 缺省为 ISLAND，照片只有 id（时间记为未知），没有挖过的点与旗标。
+     * v4（批4）：手推车 cartArea/cartX/cartY/cartHitched/cartLoad；area 可为 VAULT。
+     * v1–v3 存档：推车放回房子旁（空车、未挂）；批3 已挖过的埋藏点因为新加了收藏品会重新有信号（ToolSystem#isExhausted）。
      */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     public static final String PATH = ".oasis/collectathon-save.json";
 
     private SaveManager() {}
@@ -55,7 +62,7 @@ public final class SaveManager {
 
     /** @return 是否写入成功 */
     public static boolean save(Player player, AreaId area, GameClock clock, ToolBelt tools, CollectionState collection,
-                               ExplorationState exploration) {
+                               ExplorationState exploration, HandCart cart) {
         try {
             SaveData d = new SaveData();
             d.version = VERSION;
@@ -66,6 +73,7 @@ public final class SaveManager {
             d.timeOfDay = clock.getTimeOfDay();
 
             captureProgress(d, tools, collection, exploration);
+            captureCart(d, cart);
 
             String text = toJson(d);
             FileHandle tmp = Gdx.files.external(PATH + ".tmp");
@@ -83,7 +91,7 @@ public final class SaveManager {
      * @return 所在场景；失败返回 null（原文件备份为 collectathon-save.json.bad，调用方按新开局处理）。
      */
     public static AreaId load(Player player, World world, GameClock clock, ToolBelt tools, CollectionState collection,
-                              ExplorationState exploration) {
+                              ExplorationState exploration, HandCart cart) {
         SaveData d;
         try {
             d = fromJson(file().readString("UTF-8"));
@@ -98,6 +106,7 @@ public final class SaveManager {
             player.setPosition(d.playerX, d.playerY, world.map(area));
             clock.restore(d.day, d.timeOfDay);
             applyProgress(d, tools, collection, exploration);
+            applyCart(d, cart, world, collection, area);
             return area;
         } catch (Exception e) {
             Gdx.app.error("Save", "apply failed", e);
@@ -140,6 +149,40 @@ public final class SaveManager {
         exploration.clear();
         if (d.dugSites != null) for (String id : d.dugSites) exploration.markDug(id);
         if (d.flags != null) for (String f : d.flags) exploration.setFlag(f);
+    }
+
+    static void captureCart(SaveData d, HandCart cart) {
+        d.cartArea = cart.getArea().name();
+        d.cartX = cart.getX();
+        d.cartY = cart.getY();
+        d.cartHitched = cart.isHitched();
+        d.cartLoad = cart.getLoad();
+    }
+
+    /**
+     * 按存档恢复推车，并做校验：
+     * - v1–v3（没有 cartArea）→ 放回房子旁（空车、未挂）；
+     * - 车上的东西不是大型收藏品或已经入藏 → 卸空；
+     * - 挂着 → 放在玩家所在场景（读档后 GameScreen 会把它拉到玩家身后）；
+     * - 没挂、但停在推车进不去的场景（洞穴/沉船）或推车不能停的格 → 放回房子旁（货保留）。
+     */
+    static void applyCart(SaveData d, HandCart cart, World world, CollectionState collection, AreaId playerArea) {
+        cart.reset(world.island().marker("cart_home"));
+        AreaId a = AreaId.byName(d.cartArea);
+        if (a == null) return;
+        String load = d.cartLoad;
+        CollectibleDef def = CollectibleCatalog.get(load);
+        if (def == null || !def.large || collection.isOwned(load)) load = null;
+        boolean hitched = d.cartHitched;
+        if (hitched) a = playerArea;
+        IslandMap m = world.map(a);
+        boolean okArea = a == AreaId.ISLAND || a == AreaId.VAULT;
+        boolean okTile = m != null && m.isWalkable(IslandMap.toTile(d.cartX), IslandMap.toTile(d.cartY), MoveAbilities.NONE.withCart());
+        if (!okArea || (!hitched && !okTile)) {
+            cart.restore(AreaId.ISLAND, cart.getX(), cart.getY(), false, load);   // 停放点 + 保留货物
+            return;
+        }
+        cart.restore(a, d.cartX, d.cartY, hitched, load);
     }
 
     static void captureCollection(SaveData d, CollectionState collection) {

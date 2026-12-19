@@ -58,7 +58,7 @@ public final class IslandMap {
         this.height = HEIGHT;
         this.underwater = false;
         this.interior = false;
-        this.markers = new HashMap<>();
+        this.markers = new HashMap<>(g.markers);
         this.tiles = g.tile;
         this.regions = g.region;
         this.solid = g.solid;
@@ -142,12 +142,16 @@ public final class IslandMap {
         return isWalkable(tx, ty, MoveAbilities.NONE);
     }
 
-    /** 门控接口：深水需要 canDive，悬崖锚点需要 canClimb，暗舱需要 canSeeDark；物体占地始终阻挡。 */
+    /**
+     * 门控接口：深水需要 canDive，悬崖锚点需要 canClimb，暗舱需要 canSeeDark；物体占地始终阻挡。
+     * 拖着手推车（hauling，批4）时：浅水/深水/锚点都不能走（推车轮子会陷进水里、拖不上悬崖）。
+     */
     public boolean isWalkable(int tx, int ty, MoveAbilities abilities) {
         if (!inBounds(tx, ty) || solid[tx][ty]) return false;
         return switch (tiles[tx][ty]) {
-            case DEEP_WATER -> abilities.canDive;
-            case CLIFF_ANCHOR -> abilities.canClimb;
+            case SHALLOW_WATER -> !abilities.hauling;
+            case DEEP_WATER -> abilities.canDive && !abilities.hauling;
+            case CLIFF_ANCHOR -> abilities.canClimb && !abilities.hauling;
             case DARK_DECK -> abilities.canSeeDark;
             default -> tiles[tx][ty].walkable;
         };

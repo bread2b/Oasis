@@ -58,6 +58,10 @@ public class Player implements YSorted {
     private boolean blocked;
     private boolean submerged;
     private TextureRegion submergedRegion;
+    /** 额外速度系数（批4：拖手推车时变慢） */
+    private float speedMultiplier = 1f;
+    /** y 排序偏移（批4：爬瞭望塔梯子时画在塔前面） */
+    private float sortBias;
 
     private final Animation<TextureRegion> walkUp, walkDown, walkLeft, walkRight;
     private TextureRegion currentFrame;
@@ -130,6 +134,7 @@ public class Player implements YSorted {
         if (moving) {
             float scale = (dx != 0 && dy != 0) ? 0.70710678f : 1f;
             scale *= map.speedFactorAt(getFootCenterX(), getFootCenterY());   // 浅水减速
+            scale *= speedMultiplier;                                          // 拖推车减速
             remX += dx * SPEED * scale;
             remY += dy * SPEED * scale;
 
@@ -201,6 +206,16 @@ public class Player implements YSorted {
         this.submerged = submerged;
     }
 
+    /** 额外速度系数（1 = 正常；拖推车 0.55–0.75） */
+    public void setSpeedMultiplier(float f) {
+        speedMultiplier = Math.max(0.1f, f);
+    }
+
+    /** y 排序偏移：正数 = 画得更靠前（爬到高处时不被建筑挡住） */
+    public void setSortBias(float bias) {
+        sortBias = bias;
+    }
+
     /** 逐像素移动，遇到阻挡就停（按轴分开，可贴墙滑动） */
     private void moveAxis(IslandMap map, MoveAbilities abilities, int stepX, int stepY) {
         int sx = Integer.signum(stepX);
@@ -224,7 +239,7 @@ public class Player implements YSorted {
     /** y 排序基线 = 脚底碰撞盒底边 */
     @Override
     public float sortY() {
-        return y;
+        return y - sortBias;
     }
 
     @Override

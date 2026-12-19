@@ -9,25 +9,37 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 小型内景（批3）：沉船舱室、黑暗洞穴。用 ASCII 布局描述（第一行 = 最北），固定不变，headless 可测。
+ * 小型内景（批3，批4 加收藏品位置与宝库）：沉船舱室、黑暗洞穴、电台站宝库。
+ * 用 ASCII 布局描述（第一行 = 最北），固定不变，headless 可测。
  *
  * 图例：
  * <pre>
  *  #  岩壁 ROCK            .  洞穴地面 CAVE_FLOOR       ~  地下浅水 SHALLOW_WATER
  *  H  船壳 HULL            :  甲板 DECK                 d  暗舱地板 DARK_DECK（需头灯）
- *  E  入口/出口（地面 + 标记 "entry"）
+ *  W  墙 WALL              f  水泥地 FLOOR
+ *  E  入口/出口（场景地面 + 标记 "entry"）
  *  m  洞穴壁画（岩壁 + 标记 "mural"，相机线索）       K  照相机台（地面 + 木箱占地 + 标记 "camera"）
  *  n  沉船铭牌（船壳 + 标记 "nameplate"，相机线索）  L  头灯木箱（甲板 + 木箱占地 + 标记 "headlamp"）
- *  X  暗舱宝箱位（暗舱地板 + 标记 "dark_chest"，批4 放星盘/潜水头盔）
+ *  X  暗舱宝箱（暗舱地板 + 标记 "dark_chest"：星盘）  Y  暗舱装备柜（暗舱地板 + 标记 "dark_locker"：潜水头盔）
  *  b  木桶（甲板 + 桶占地）
+ *  收藏品位置（场景地面 + 标记，名字见 {@link #ITEM_MARKERS}，收藏品摆放见 collect.CollectibleSpots）：
+ *   洞穴  a 菊石化石  g 祖母绿原石  k 水晶头骨
+ *   沉船  B 船钟（主通道甲板）  S 限量球鞋（货舱）  P 珍珠项链（船长室保险柜）
+ *   宝库  c 掌上摄像机  s 声呐探测仪  T 青铜雕像（大型，推车运）
  * </pre>
- * 布局改动后跑 headless 测试（入口→各标记的可达性、暗舱门控）。
+ * 布局改动后跑 headless 测试（入口→各标记的可达性、暗舱门控、推车能否到达）。
  */
 public final class InteriorLayouts {
 
     private InteriorLayouts() {}
 
-    /** 黑暗洞穴：入口在西南，左侧斜隧道 → 地下水潭大厅 → 北墙壁画 → 东侧下行隧道 → 东南深处的照相机。40x24 */
+    /** 布局字符 → 收藏品标记名（地面格，不占地） */
+    static final Map<Character, String> ITEM_MARKERS = Map.of(
+            'a', "ammonite", 'g', "emerald", 'k', "skull",
+            'B', "bell", 'S', "sneakers", 'P', "pearls",
+            'c', "camcorder", 's', "sonar", 'T', "statue");
+
+    /** 黑暗洞穴：入口在西南，左侧斜隧道 → 地下水潭大厅 → 北墙壁画 → 东侧下行隧道 → 东南深处的照相机与内室。40x24 */
     static final String[] CAVE = {
         "########################################",
         "####################m###################",
@@ -38,10 +50,10 @@ public final class InteriorLayouts {
         "#######....~~~~....####......###########",
         "########....~~....######......##########",
         "#########........########......#########",
-        "##########......##########.....#########",
+        "##########......##########....g#########",
         "###########....############.....########",
         "###########...##############.....#######",
-        "##########....###############.....######",
+        "##########a...###############.....######",
         "#########....#################....######",
         "########....##################.....#####",
         "#######....######################...####",
@@ -49,7 +61,7 @@ public final class InteriorLayouts {
         "#####....##################.......######",
         "#####...##################....K....#####",
         "####....##################.........#####",
-        "####...####################.......######",
+        "####...####################....k..######",
         "####..E.################################",
         "####....################################",
         "########################################",
@@ -59,28 +71,48 @@ public final class InteriorLayouts {
     static final String[] WRECK = {
         "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
         "HHHHHHHHHHHHHHHHHHHHHHnHHHHHHH",
-        "HHHH::::::::HHHHHHHH:::::::HHH",
-        "HHH::b:::b:::HHHHHH:::::::::HH",
+        "HHHH::S:::::HHHHHHHH:::::::HHH",
+        "HHH::b:::b:::HHHHHH:::P:::::HH",
         "HHH::::::::::HHHHHH::::::L::HH",
-        "HE::::::::::::::::::::::::::HH",
+        "HE:::::::::::::B::::::::::::HH",
         "HHH::::::::::HHHHHH:::::::::HH",
         "HHHH::b::::HHHHHHHHHH::HHHHHHH",
         "HHHHHHHHHHHHHHHHHHdddddddddHHH",
         "HHHHHHHHHHHHHHHHHddddddddXddHH",
-        "HHHHHHHHHHHHHHHHHHddddddddddHH",
+        "HHHHHHHHHHHHHHHHHHYdddddddddHH",
         "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
         "HHHHHHHHHHHHHHHHHHHHHHHHHHHHHH",
     };
 
+    /**
+     * 电台站宝库（批4）：从电台站西北角的门下坡进入（南侧入口），水泥地小厅。
+     * 两侧货架上是掌上摄像机与声呐探测仪，正北的基座上是青铜雕像（大型，推车能推进来装车）。18x11
+     */
+    static final String[] VAULT = {
+        "WWWWWWWWWWWWWWWWWW",
+        "WWWWWWWWfffWWWWWWW",
+        "WWfffffffTfffffffW",
+        "WWcffffffffffffsWW",
+        "WWffffffffffffffWW",
+        "WWffffffffffffffWW",
+        "WWWfffffffffffWWWW",
+        "WWWWWfffffffWWWWWW",
+        "WWWWWWfffffWWWWWWW",
+        "WWWWWWWfEfWWWWWWWW",
+        "WWWWWWWWWWWWWWWWWW",
+    };
+
     public static IslandMap build(AreaId area) {
         return switch (area) {
-            case CAVE -> parse(CAVE, Region.CAVE, false);
-            case WRECK -> parse(WRECK, Region.LAGOON, true);
+            case CAVE -> parse(CAVE, Region.CAVE, false, TileType.CAVE_FLOOR);
+            case WRECK -> parse(WRECK, Region.LAGOON, true, TileType.DECK);
+            case VAULT -> parse(VAULT, Region.RUINS, false, TileType.FLOOR);
             case ISLAND -> throw new IllegalArgumentException("ISLAND is generated, not a layout");
         };
     }
 
-    static IslandMap parse(String[] rows, Region region, boolean underwater) {
+    /** @param ground 入口与收藏品标记格的地面（洞穴地面 / 甲板 / 水泥地） */
+    static IslandMap parse(String[] rows, Region region, boolean underwater, TileType ground) {
         int h = rows.length, w = rows[0].length();
         TileType[][] tiles = new TileType[w][h];
         Region[][] regions = new Region[w][h];
@@ -95,19 +127,26 @@ public final class InteriorLayouts {
                 char c = row.charAt(x);
                 regions[x][y] = region;
                 TileType t;
-                switch (c) {
+                String item = ITEM_MARKERS.get(c);
+                if (item != null) {
+                    t = ground;
+                    if (markers.put(item, new GridPoint2(x, y)) != null) throw new IllegalStateException("duplicate marker " + item);
+                } else switch (c) {
                     case '#' -> t = TileType.ROCK;
                     case '.' -> t = TileType.CAVE_FLOOR;
                     case '~' -> t = TileType.SHALLOW_WATER;
                     case 'H' -> t = TileType.HULL;
                     case ':' -> t = TileType.DECK;
                     case 'd' -> t = TileType.DARK_DECK;
-                    case 'E' -> { t = underwater ? TileType.DECK : TileType.CAVE_FLOOR; markers.put("entry", new GridPoint2(x, y)); }
+                    case 'W' -> t = TileType.WALL;
+                    case 'f' -> t = TileType.FLOOR;
+                    case 'E' -> { t = ground; markers.put("entry", new GridPoint2(x, y)); }
                     case 'm' -> { t = TileType.ROCK; markers.put("mural", new GridPoint2(x, y)); }
                     case 'n' -> { t = TileType.HULL; markers.put("nameplate", new GridPoint2(x, y)); }
                     case 'K' -> { t = TileType.CAVE_FLOOR; markers.put("camera", new GridPoint2(x, y)); props.add(new Prop(PropType.CRATE, x, y)); solid[x][y] = true; }
                     case 'L' -> { t = TileType.DECK; markers.put("headlamp", new GridPoint2(x, y)); props.add(new Prop(PropType.CRATE, x, y)); solid[x][y] = true; }
                     case 'X' -> { t = TileType.DARK_DECK; markers.put("dark_chest", new GridPoint2(x, y)); }
+                    case 'Y' -> { t = TileType.DARK_DECK; markers.put("dark_locker", new GridPoint2(x, y)); }
                     case 'b' -> { t = TileType.DECK; props.add(new Prop(PropType.BARREL, x, y)); solid[x][y] = true; }
                     default -> throw new IllegalStateException("unknown layout char '" + c + "'");
                 }

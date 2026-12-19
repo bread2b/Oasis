@@ -12,6 +12,8 @@ public class ExplorationState {
 
     /** 绳子已固定在悬崖锚点上（第一次攀爬后，锚点上画出绳子） */
     public static final String FLAG_ROPE_FIXED = "rope_fixed";
+    /** 宝库门已经用 3 张线索照片打开过（批4：门画成敞开，提示变成“进入宝库”） */
+    public static final String FLAG_VAULT_OPEN = "vault_open";
 
     private final Set<String> dug = new LinkedHashSet<>();
     private final Set<String> flags = new LinkedHashSet<>();

@@ -42,8 +42,9 @@ public class Minimap {
         pm.dispose();
     }
 
+    /** @param cartX 手推车世界像素坐标；NaN = 不在主岛上（不画） */
     public void render(SpriteBatch batch, BitmapFont font, Texture px, int screenW, int screenH,
-                       float playerX, float playerY, float time, boolean vaultRevealed) {
+                       float playerX, float playerY, float time, boolean vaultRevealed, float cartX, float cartY) {
         float w = map.getWidthTiles() * SCALE, h = map.getHeightTiles() * SCALE;
         float x0 = screenW - w - MARGIN, y0 = screenH - h - MARGIN - 44;   // 让出左上角以外的位置，不压时钟
 
@@ -77,6 +78,16 @@ public class Minimap {
             font.setColor(1f, 0.5f, 0.4f, 1f);
             font.draw(batch, "V", vx - 14, vy + 12);
             font.setColor(Color.WHITE);
+        }
+
+        // 手推车（批4）：棕色小方块
+        if (!Float.isNaN(cartX)) {
+            float cxm = x0 + cartX / IslandMap.TILE * SCALE, cym = y0 + cartY / IslandMap.TILE * SCALE;
+            batch.setColor(0f, 0f, 0f, 1f);
+            batch.draw(px, cxm - 3, cym - 3, 6, 6);
+            batch.setColor(0.85f, 0.6f, 0.3f, 1f);
+            batch.draw(px, cxm - 2, cym - 2, 4, 4);
+            batch.setColor(Color.WHITE);
         }
 
         // 玩家：红白闪烁

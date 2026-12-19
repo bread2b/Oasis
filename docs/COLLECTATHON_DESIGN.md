@@ -153,6 +153,8 @@
 | 洞穴 CAVE | 西北矩形 (34–49, 55–66)，中间是岩丘 ROCK (36–47,58–63) | 入口 (41–42,58–59) 的 `CAVE_ENTRANCE`：头灯门控（批4 做内景） |
 | 外海 OCEAN | 其余水面：距陆 ≤2 格浅水，之外深水 | 深水门控；地图边界即外海 |
 
+批4 新增的地形布景（`IslandGenerator.carveFeatures`，常量在生成器顶部）：坠机点空地 (41–48, 29–33)（西侧小径北边的密林砸开，机身残骸 `PLANE_WRECK` 占 (42–45,32)）；陨坑（圆心 (60,39) 半径 3.3 的焦土空地，东缘 (61–64, 38–40) 接主干小径）；礁湖码头木栈道 `DOCK` (27–31, 42–43)，摩托艇靠在西端浅水 (25,42)；手推车停放点 (55,18)（房子西侧）。这些点周围不刷树石。
+
 ### 地标（`Landmark`，坐标 = `landmarkTile`；`approachTile` = 玩家站的位置）
 
 | 地标 | 地标格 | 站位 | 门控 | 备注 |
@@ -170,13 +172,14 @@
 
 ### 地形类型（`TileType`）
 
-`DEEP_WATER` `SHALLOW_WATER` `SAND` `GRASS` `JUNGLE`（密林，阻挡）`CLIFF` `CLIFF_ANCHOR` `PLATEAU` `ROCK` `PATH` `FLOOR`（电台站/车库水泥地）`WALL`（遗迹墙）`CAVE_ENTRANCE`。批3 内景新增：`CAVE_FLOOR`（洞穴地面）`DECK`（沉船甲板）`DARK_DECK`（暗舱，需头灯）`HULL`（船壳，阻挡）。树干、房子、沉船、塔、装饰箱桶等“物体占地”不是地形，用 `IslandMap.isSolid` 单独标记。
+`DEEP_WATER` `SHALLOW_WATER` `SAND` `GRASS` `JUNGLE`（密林，阻挡）`CLIFF` `CLIFF_ANCHOR` `PLATEAU` `ROCK` `PATH` `FLOOR`（电台站/车库水泥地）`WALL`（遗迹墙）`CAVE_ENTRANCE`。批3 内景新增：`CAVE_FLOOR`（洞穴地面）`DECK`（沉船甲板）`DARK_DECK`（暗舱，需头灯）`HULL`（船壳，阻挡）。批4：`DOCK`（码头栈道，可走，推车也能走）。树干、房子、沉船、塔、装饰箱桶等“物体占地”不是地形，用 `IslandMap.isSolid` 单独标记。
 
 ### 碰撞与门控接口（批1 实现，批3 接道具）
 
 - `IslandMap.isWalkable(tx,ty[, MoveAbilities])`、`isBlocked(Rectangle[, MoveAbilities])`：深水需 `canDive`，`CLIFF_ANCHOR` 需 `canClimb`，`DARK_DECK`（沉船暗舱，批3）需 `canSeeDark`，物体占地始终阻挡；`CLIFF/ROCK/WALL/JUNGLE/CAVE_ENTRANCE/HULL` 任何能力都不能走。
 - `IslandMap.gateAt(tx,ty)` → `Gate{NONE, DIVE, CLIMB, LIGHT}`：描述地形需要哪种能力（`PLATEAU` 也是 CLIMB，因为只能经锚点到达；`CAVE_ENTRANCE`、`DARK_DECK` 是 LIGHT）。
 - `MoveAbilities{canDive, canClimb, canSeeDark}`：`GameScreen#abilities()` 是唯一接入点，批3 起 = `ToolSystem.abilitiesFor(ToolBelt)`（潜水装备/攀爬绳/头灯，按**拥有**判断；头灯开关只影响画面），`Player` 按它走碰撞。
+- 批4：`MoveAbilities` 加 `canOpenVault`（3 张线索照片，放行 `Gate.CLUES` = 宝库门传送点）与 `hauling`（挂着手推车：浅水/深水/锚点不可走，`DIVE/CLIMB/LIGHT` 门控传送点不可过，`CLUES` 可过）。`GameScreen#abilities()` = `ToolSystem.abilitiesFor(tools, collection)`，挂推车时再 `.withCart()`。
 - `IslandMap.speedFactorAt(px,py)`：浅水 0.6，深水游泳 0.5，锚点攀爬 0.45，水下内景整体再 ×0.7，其余 1；`Player` 已应用。
 - `reachableFrom(tx,ty,abilities)`：格级 4 邻域可达性（测试/选址用）；跨场景版见 `World.reachable`。
 
@@ -187,7 +190,8 @@
 - 传送点：`wreck_hatch`（主岛 (19,38)，沉船西侧深水格，门控 DIVE）⇄ `wreck_exit`（舱室入口）；`cave_enter`（洞口站位 (41,57)，门控 LIGHT）⇄ `cave_exit`。
 - 主岛新增标记点：`climb_base` (90,26) / `climb_top` (90,30)（锚点上下），`wreck_hatch` (19,38)，`vault` (57,58)（电台站西北角，宝库舱门，拍齐线索后显形）。
 - 内景标记点：洞穴 `entry` (6,2)、`mural` (20,22，北墙)、`camera` (30,5，东南深处，入口步行 61 格)；沉船 `entry` (1,7)、`headlamp` (25,8，船长室)、`nameplate` (22,11，船长室北墙)、`dark_chest` (25,3，暗舱)。
-- 埋藏点（`tools/DigSites`，主岛）：`palm_cache` (46,11) 棕榈南侧 → 攀爬绳；`dune_dig` (72,14) 房子东南沙丘 → 纸条（批4 加掌上游戏机）；`lagoon_bottle` (32,45) 礁湖东岸 → 漂流瓶提示舱口方向。
+- 埋藏点（`tools/DigSites`，主岛）：`palm_cache` (46,11) 棕榈南侧 → 攀爬绳 + 磁带随身听/金质钢笔/西班牙金币（批4）；`dune_dig` (72,14) 房子东南沙丘 → 掌上游戏机（批4）+ 纸条；`lagoon_bottle` (32,45) 礁湖东岸 → 漂流瓶提示舱口方向。
+- 批4：`AreaId.VAULT`（电台站宝库内景 18×11，水泥地，`InteriorLayouts.VAULT`）；传送点 `vault_door`（主岛 (57,58)，门控 `CLUES`）⇄ `vault_exit`。内景收藏品标记点：洞穴 `ammonite` (10,11) / `emerald` (30,14) / `skull` (32,3)；沉船 `bell` (15,7 主通道) / `sneakers` (6,10 货舱) / `pearls` (22,9 船长室) / `dark_chest` (25,3) / `dark_locker` (18,2)（后两个在暗舱）；宝库 `camcorder` (2,7) / `sonar` (15,7) / `statue` (9,8)。
 
 ## 6. 操作（定版）
 
@@ -233,6 +237,8 @@
 后续批次加字段时 `VERSION` +1 并在 `load()` 里迁移（已开启 `ignoreUnknownFields`，旧程序读新字段不会崩，但版本更高的存档会被拒绝并备份）。
 
 **批3 升级到 v3**：新增 `area`（所在场景 `AreaId`）、`headlampOn`、`photoLog`（`PhotoRecord{subjectId, day, timeOfDay, order}`，照片带游戏内拍摄时间）、`dugSites`（已挖开的埋藏点 id）、`flags`（世界旗标，如 `rope_fixed`）。`photos`（id 数组）仍写出。v1/v2 读入：`area` 缺省为 ISLAND，`photos` 迁移为时间未知（day=0）的照片记录，没有挖过的点与旗标。版本 >3 或 <1 备份为 `.bad`。读档后位置若落在障碍里，回到该场景的出生点/入口。
+
+**批4 升级到 v4**：新增手推车 `cartArea`/`cartX`/`cartY`/`cartHitched`/`cartLoad`；`area` 可为 `VAULT`；旗标新增 `vault_open`。v1–v3 读入：推车放回房子西侧停放点（空车、未挂）。读档校验：车上的东西不是大件或已入藏 → 卸空；挂着 → 放到玩家所在场景；停在推车进不去的场景（洞穴/沉船）或推车不能停的格 → 回停放点（货保留）。批3 已挖开但新加了收藏品的埋藏点（棕榈缓存、沙丘）重新有信号，可再挖出收藏品；老存档已拿过潜水装备的，塔箱仍能开出 3 件收藏品。版本 >4 或 <1 备份为 `.bad`。
 
 ---
 
@@ -384,6 +390,18 @@
 
 验收：5 个地点都可完成；5 件大型物品都能运回家；宝库只有在拍齐 3 张线索照片后出现。
 
+**批4 实现**（`collect/CollectibleSpot(s)`、`collect/Milestones`、`transport/HandCart`、`gui/WorldSprites`，交互在 `interact/IslandInteractables`）：
+- **30 件进世界**：`CollectibleSpots.build(world)` 按第 4 节分布表逐件落地，每件 1 处，获取方式 `PICKUP`（走近 E）/ `LARGE`（推车）/ `DIG`（埋藏点，`DigSite.collectibles`）/ `CHEST`（瞭望塔木箱）/ `LADDER`（塔顶）；可见性 `ALWAYS` / `NIGHT`（稀有蝴蝶）/ `LAMP_ON`（洞穴 3 件、暗舱 2 件）。靠近头顶提示“动词 + 名称”，E 走 `acquire`（飘字 + 图鉴 + 获取记录），已获得或已装车的不再画、交互点停用。世界里是占位精灵（类别色块 + 稀有度描边 + 闪光；大件各自剪影），批6 换图。
+- **5 个隐藏地点的环境交互**：棕榈缓存 = 探测器信号表找点 + 挖掘（攀爬绳 + 3 件）；瞭望塔 = 经锚点攀爬上崖，塔下木箱（潜水装备 + 3 件），塔西梯子上面三根横档断了，用攀爬绳补上后脚本爬到塔顶拿气象装置；沉船 = 深水舱口下潜、75 秒氧气，明处 3 件，暗舱（头灯）2 件只在头灯开着时看得见；洞穴 = 头灯门控，3 件只在头灯开着时看得见，洞外丛林空地的稀有蝴蝶只在夜里出现（白天是一个提示用的蛹）；电台宝库 = 拍齐 3 张线索照片后门显形，第一次 E 开门、之后 E 进入宝库内景（未揭示时交互点不存在、`Gate.CLUES` 传送不可过）。
+- **手推车**：停在房子西侧 (55,18)，复用 `buildings_c/cart.png`。车旁 E 挂上，挂着时附近没有别的交互点按 E 放下（悬崖锚点、洞口会自动帮你放下并提示）。挂着时移速 ×0.75（装货 ×0.55），`MoveAbilities.hauling`：浅水/深水/锚点不可走，潜水/攀爬/洞穴传送不可过，宝库门可过；对着水/锚点撞上去有提示。大件不能直接拿：推车在物品站位 48px 内按 E 装车（一次一件），推回房门口 64px 内对房门按 E 卸下才 `acquire`。摩托艇是水边拖运变体：艇在码头西端浅水，推车停在栈道尽头用绞盘拖上车。推车场景/位置/是否挂着/装载进存档，HUD 左上 CART 行显示状态，小地图标出推车位置。
+- **获取反馈**：HUD 计数带百分比、新获得时闪烁；集齐一个地点（≥2 件的地点；5 个隐藏地点单独标题）/ 一个类别 / 30/30 时屏幕中上大字横幅（30/30 金色 8 秒），GOAL 行在宝库打开后显示总进度、完成后显示完成提示。
+- F9 调试键仍只在 `-Doasis.debug=true` 时启用（默认关）。
+
+批4 验收：
+- [x] javac 编译 core + lwjgl3 通过（`-Xlint:all --release 17`，0 错误 0 警告）。
+- [x] headless 验证（/tmp，不入库，471 项全过）：30 件逐件摆放与第 4 节地点/门控/大件一致；每件无门控道具时站位不可达（或挖掘/攀爬被拒）、有道具可达可取；大件无推车按 E 拿不到，推车路线房子→物品→房子 BFS 可达（含宝库），推车进不了沉船/洞穴、所有水格与锚点；宝库未揭示不可进；蝴蝶昼夜；存档 v4 往返与 v1/v3 迁移；按道具链用真实交互点拿齐 30 件 → 100% + 5 个隐藏地点/8 个类别/30/30 横幅。
+- [ ] 窗口内试玩（开发环境无法开窗口）：推车跟随手感、塔梯脚本动画、占位精灵与横幅排版。
+
 ### 批5：展示系统
 - 收藏室：展位（小件展柜、大件地台），放置/取下/换位，展示布局进存档。
 - 已展示的收藏品在房子里实体可见，可走近查看详情。
@@ -401,7 +419,8 @@
 ## 11. 已知限制
 
 - 美术是占位级：地形为色块 + 噪点，树/房子/箱桶用复用贴图（未调色），塔、沉船、工具棚、电台天线是色块拼的；批6 统一美术。
-- 洞穴/沉船内景是功能性小场景（色块占位、无谜题）；暗舱宝箱、宝库舱门只有提示，内容在批4；房子内景批5。
+- 洞穴/沉船/宝库内景是功能性小场景（色块占位）；房子内景批5（大件卸货后暂时只入图鉴，摆放在批5）。
+- 手推车跟随不做碰撞（只是拖在玩家身后一段绳长），拐角处车身可能短暂压在墙/水边上；能否通行按玩家的 hauling 能力判断。
 - 水面“深浅”分明但礁湖深水核心向西直接接外海，没有礁石屏障；批6 可补。
 - 玩家进入浅水只减速，没有涉水视觉（水花/半身遮挡）。
 - 光照是“全屏叠色 + 玩家处一个光圈”，只支持一个光源（头灯）；正式光照效果批6。
