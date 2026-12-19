@@ -193,6 +193,14 @@
 - 埋藏点（`tools/DigSites`，主岛）：`palm_cache` (46,11) 棕榈南侧 → 攀爬绳 + 磁带随身听/金质钢笔/西班牙金币（批4）；`dune_dig` (72,14) 房子东南沙丘 → 掌上游戏机（批4）+ 纸条；`lagoon_bottle` (32,45) 礁湖东岸 → 漂流瓶提示舱口方向。
 - 批4：`AreaId.VAULT`（电台站宝库内景 18×11，水泥地，`InteriorLayouts.VAULT`）；传送点 `vault_door`（主岛 (57,58)，门控 `CLUES`）⇄ `vault_exit`。内景收藏品标记点：洞穴 `ammonite` (10,11) / `emerald` (30,14) / `skull` (32,3)；沉船 `bell` (15,7 主通道) / `sneakers` (6,10 货舱) / `pearls` (22,9 船长室) / `dark_chest` (25,3) / `dark_locker` (18,2)（后两个在暗舱）；宝库 `camcorder` (2,7) / `sonar` (15,7) / `statue` (9,8)。
 
+### 房子内景：收藏室（批5）
+
+- `AreaId.HOUSE`：32×17 格内景（`InteriorLayouts.house()` 由 `collect/DisplaySlots` 生成，展位是单一数据源）。传送点 `house_enter`（主岛门前 (59,16)）⇄ `house_exit`（室内入口 (15,2)），无门控。房门交互：推车装着大件且在门口 → 卸货入藏（提示再按 E 进门）；否则进入收藏室（挂着空推车会自动停在门外）。
+- 32 个展位：14 墙面 `wall_*`（北墙，一格）+ 12 小件展台 `stand_*`（两排，实心一格）+ 6 大件地台 `plinth_*`（2×2 实心）。类型规则：大件只能上地台，其余收藏品放展台或墙面。容量：非大件 25 ≤ 26，大件 5 ≤ 6，合计 32 ≥ 30。
+- 交互：靠近展位 E。空位 → `DisplayPanel` 选择列表（已获、未展示、类型匹配；W/S 选，Enter/E 摆上，Esc 取消）；有摆件 → 详情（名称/类别/稀有度/型号/年份/成色/编号/描述/获取记录），Enter/E 取下。摆件在室内以占位绘制（类别色块 + 稀有度描边，大件用批4 的剪影）+ 名称标签，空位有淡色提示；HUD 目标行显示 “On display n/30 (p%)”，主 HUD 计数行在有展示时加 “Displayed n/30”，展满 30 件有横幅。
+- 教程最小版：获得第一件收藏品后提示“回家展示”；进屋提示怎么摆。
+- `DisplayLayout.tryPlace` 是唯一的放置入口（UI 与读档共用）：展位存在 / 收藏品存在 / 已拥有 / 类型匹配 / 展位空 / 这件没摆在别处，任何一项不过都不改状态。换位 = 取下再摆。
+
 ## 6. 操作（定版）
 
 | 按键 | 功能 |
@@ -234,6 +242,8 @@
 }
 ```
 
+**批5 升级到 v5**：展示布局 `display`（展位 id → 收藏品 id）正式启用，`area` 可为 `HOUSE`。读档逐条走 `DisplayLayout.tryPlace` 校验：展位不存在（含 v1 骨架的 `pedestal_1` 之类）、未拥有、类型不匹配、展位或收藏品重复的条目一律丢弃（日志里留一行），其余保留。v1–v4 存档没有有效布局，读入后展示为空。版本 >5 或 <1 备份为 `.bad`。
+
 后续批次加字段时 `VERSION` +1 并在 `load()` 里迁移（已开启 `ignoreUnknownFields`，旧程序读新字段不会崩，但版本更高的存档会被拒绝并备份）。
 
 **批3 升级到 v3**：新增 `area`（所在场景 `AreaId`）、`headlampOn`、`photoLog`（`PhotoRecord{subjectId, day, timeOfDay, order}`，照片带游戏内拍摄时间）、`dugSites`（已挖开的埋藏点 id）、`flags`（世界旗标，如 `rope_fixed`）。`photos`（id 数组）仍写出。v1/v2 读入：`area` 缺省为 ISLAND，`photos` 迁移为时间未知（day=0）的照片记录，没有挖过的点与旗标。版本 >3 或 <1 备份为 `.bad`。读档后位置若落在障碍里，回到该场景的出生点/入口。
@@ -251,9 +261,9 @@
 | （根） | 入口、主画面、玩家 | `MainGame`（入口，持有共享 SpriteBatch）、`GameScreen`（持有全部核心对象，输入分发 + 固定步长 + 渲染顺序）、`Player`（移动/动画/碰撞） |
 | `island/` | 岛屿地图、区域、碰撞、时间 | 批3：`AreaId`、`World`、`Portal`、`InteriorLayouts`、`Critter`（螃蟹/鹦鹉）；`IslandMap` 尺寸按实例并支持标记点；`IslandRenderer` 可切场景、画内景地形与道具链的世界变化。批1：`IslandMap`（纯数据，程序化 120×80，`tileAt/regionAt/isSolid/isWalkable/isBlocked/gateAt/landmarkTile/approachTile/tilesIn/reachableFrom`）、`IslandGenerator`（确定性生成）、`IslandRenderer`（地形 + 水面动画 + 泡沫 + y 排序实体）、`TileType/Region/Gate/Landmark/PropType/Prop/MoveAbilities/YSorted`；`GameClock`（24h 昼夜 + 色调 + `Period`） |
 | `interact/` | 通用交互框架（批1 新增） | `Interactable`（id、位置、半径、`Supplier<String>` 提示、`Action`、可启停、可换 action；批3 加 `setEnabledWhen` 条件启用）、`InteractionSystem`（`nearest/byId`）、`InteractionContext`（动作可用的 message/tools/collection/exploration/acquire；批3 加 `grantTool/travel/climb`）、`IslandInteractables`（批3：按场景登记，主岛 10 个 + 沉船 4 个 + 洞穴 3 个） |
-| `collect/` | 收藏品定义、收藏进度、照片、展示布局 | `CollectibleCategory`（8 类）、`Rarity`、`CollectLocation`（获取地点 + 门控道具）、`CollectibleDef`（Builder）、`CollectibleCatalog`（批2：30 件静态目录）、`AcquisitionRecord`、`CollectionState`（acquire/统计/完成度；批3 照片改为带时间的记录、线索计数、`isVaultRevealed`）、`DisplayLayout`；批3：`PhotoSubject`（7 个拍摄对象，3 个线索）、`PhotoRecord` |
+| `collect/` | 收藏品定义、收藏进度、照片、展示布局 | `CollectibleCategory`（8 类）、`Rarity`、`CollectLocation`（获取地点 + 门控道具）、`CollectibleDef`（Builder）、`CollectibleCatalog`（批2：30 件静态目录）、`AcquisitionRecord`、`CollectionState`（acquire/统计/完成度；批3 照片改为带时间的记录、线索计数、`isVaultRevealed`）、`DisplayLayout`（批5：`tryPlace` 校验、统计）、`DisplaySlot` / `DisplaySlots`（收藏室展位目录）；批3：`PhotoSubject`（7 个拍摄对象，3 个线索）、`PhotoRecord` |
 | `tools/` | 5 种功能性道具 | `ToolType`（5 种，热键 1–5）、`ToolBelt`（已拥有 + 手持）；批3：`ToolBelt` 加头灯开关，`ToolSystem`（GL 无关的道具逻辑：能力、探测信号、挖掘、取景拍照、教程目标）、`DigSite/DigSites`（埋藏点目录）、`ExplorationState`（已挖点 + 世界旗标） |
-| `gui/` | 屏幕 UI、面板、飘字 | `Hud`（时钟+时段、收藏/照片/线索计数、目标行、道具栏、提示消息队列、头顶 “E:/F: …” 提示、小地图开关；批3：光照层 + 头灯光圈、探测器信号表、氧气条、相机白闪、场景切换黑场）、`Minimap`（批1；批3 宝库 V 标记）、`CodexPanel`（批2：背包与图鉴）、`PhotoAlbumPanel`（批3：相册）、`ToolIcons`（批3：道具占位图标）、`FloatingTexts`、`ToolbarLayout`、`Pixel`（共享 1x1 纹理） |
+| `gui/` | 屏幕 UI、面板、飘字 | `Hud`（时钟+时段、收藏/照片/线索计数、目标行、道具栏、提示消息队列、头顶 “E:/F: …” 提示、小地图开关；批3：光照层 + 头灯光圈、探测器信号表、氧气条、相机白闪、场景切换黑场）、`Minimap`（批1；批3 宝库 V 标记）、`CodexPanel`（批2：背包与图鉴）、`PhotoAlbumPanel`（批3：相册）、`DisplayPanel`（批5：展位选择/详情面板）、`DisplayRoomView`（批5：收藏室展位与摆件的占位绘制）、`ToolIcons`（批3：道具占位图标）、`FloatingTexts`、`ToolbarLayout`、`Pixel`（共享 1x1 纹理） |
 | `save/` | 存档 | `SaveData`、`SaveManager` |
 
 **包名微调说明**：UI 包使用 `gui/` 而不是建议的 `ui/`。原因：main 分支上有已删除的 `Ui/` 包，`ui/` 与它只差大小写，在 macOS/Windows（大小写不敏感文件系统）上切换分支时容易出现目录残留、文件落进错误目录的问题（fcd1899 刚为此做过一次修复）。其余包名与建议一致。`tools/`（Java 包）与仓库根目录 `tools/`（Python 美术脚本）位置不同，互不影响。
@@ -402,11 +412,13 @@
 - [x] headless 验证（/tmp，不入库，471 项全过）：30 件逐件摆放与第 4 节地点/门控/大件一致；每件无门控道具时站位不可达（或挖掘/攀爬被拒）、有道具可达可取；大件无推车按 E 拿不到，推车路线房子→物品→房子 BFS 可达（含宝库），推车进不了沉船/洞穴、所有水格与锚点；宝库未揭示不可进；蝴蝶昼夜；存档 v4 往返与 v1/v3 迁移；按道具链用真实交互点拿齐 30 件 → 100% + 5 个隐藏地点/8 个类别/30/30 横幅。
 - [ ] 窗口内试玩（开发环境无法开窗口）：推车跟随手感、塔梯脚本动画、占位精灵与横幅排版。
 
-### 批5：展示系统
-- 收藏室：展位（小件展柜、大件地台），放置/取下/换位，展示布局进存档。
-- 已展示的收藏品在房子里实体可见，可走近查看详情。
+### 批5：展示系统（已完成，待人工试玩确认）
+- 收藏室（`AreaId.HOUSE`）、32 个展位（14 墙面 + 12 展台 + 6 大件地台）、放置/取下/详情、展示统计、存档 v5，详见第 5 节“房子内景：收藏室”。
 
 验收：任意已获收藏品都能摆放并在重开后保持原位；大型物品只能放大件展位。
+- [x] javac 编译 core + lwjgl3 通过（`-Xlint:all --release 17`，0 错误 0 警告）。
+- [x] headless 验证（/tmp，不入库，161 项全过）：展位目录（数量/类型/占地不重叠/墙位在墙上/展台地台实心）；每个展位有可达站位且该站位的最近交互点就是它；放/取、重复占用拒绝、同件两处拒绝、大件上小展位 / 小件上地台拒绝、未拥有拒绝、拒绝不改状态；30 件全部能摆（14 墙 + 11 展台 + 5 地台）= 100%；存档往返布局不丢（含 area=HOUSE）；读档丢弃未拥有/类型不符/重复/未知展位条目；v1/v4 存档迁移；未来版本被拒；出生点（无道具）可达室内入口及全部 32 个展位，室内入口可回门前；房门/出口/展位的交互点行为（含挂空推车进门自动停车、卸货不进门）。
+- [ ] 窗口内试玩（开发环境无法开窗口）：展位面板排版、摆件占位绘制与名称标签重叠情况、室内相机与碰撞手感、教程提示时机。
 
 ### 批6：美术统一
 - 按热带复古风调色（`oasis_palette_c` + `style_spec_c` 改分级）重新生成地形/植被/建筑；收藏品与道具的正式像素图标；1990s 电子风 UI 皮肤。
@@ -419,7 +431,7 @@
 ## 11. 已知限制
 
 - 美术是占位级：地形为色块 + 噪点，树/房子/箱桶用复用贴图（未调色），塔、沉船、工具棚、电台天线是色块拼的；批6 统一美术。
-- 洞穴/沉船/宝库内景是功能性小场景（色块占位）；房子内景批5（大件卸货后暂时只入图鉴，摆放在批5）。
+- 洞穴/沉船/宝库内景是功能性小场景（色块占位）；房子内景（收藏室）是色块占位；摆件名称标签用缩小的默认字体（英文），相邻标签偶有重叠。
 - 手推车跟随不做碰撞（只是拖在玩家身后一段绳长），拐角处车身可能短暂压在墙/水边上；能否通行按玩家的 hauling 能力判断。
 - 水面“深浅”分明但礁湖深水核心向西直接接外海，没有礁石屏障；批6 可补。
 - 玩家进入浅水只减速，没有涉水视觉（水花/半身遮挡）。

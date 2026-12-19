@@ -11,7 +11,9 @@ public enum AreaId {
     /** 黑暗洞穴：全黑，靠头灯光圈 */
     CAVE("Dark cave", true, false),
     /** 电台站宝库（批4）：拍齐 3 张线索照片后从电台站西北角的门进入；手推车可以推进来 */
-    VAULT("Radio vault", true, false);
+    VAULT("Radio vault", true, false),
+    /** 自己的房子内景（批5）：收藏室，展位见 collect.DisplaySlots */
+    HOUSE("Your house", true, false);
 
     public final String label;
     public final boolean interior;

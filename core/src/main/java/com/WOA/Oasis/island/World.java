@@ -31,6 +31,7 @@ public final class World {
         maps.put(AreaId.WRECK, InteriorLayouts.build(AreaId.WRECK));
         maps.put(AreaId.CAVE, InteriorLayouts.build(AreaId.CAVE));
         maps.put(AreaId.VAULT, InteriorLayouts.build(AreaId.VAULT));
+        maps.put(AreaId.HOUSE, InteriorLayouts.build(AreaId.HOUSE));
 
         GridPoint2 anchor = island.landmarkTile(Landmark.CLIFF_ANCHOR);
         GridPoint2 base = island.approachTile(Landmark.CLIFF_ANCHOR);
@@ -57,6 +58,13 @@ public final class World {
                 AreaId.VAULT, vault.marker("entry"), Gate.CLUES));
         portals.add(new Portal("vault_exit", AreaId.VAULT, vault.marker("entry"), 22f,
                 AreaId.ISLAND, new GridPoint2(VAULT), Gate.NONE));
+        // 批5：房子门 ⇄ 收藏室（门外出生点 = 房门前一格）
+        IslandMap house = maps.get(AreaId.HOUSE);
+        GridPoint2 front = island.approachTile(Landmark.HOUSE_DOOR);
+        portals.add(new Portal("house_enter", AreaId.ISLAND, new GridPoint2(front), 24f,
+                AreaId.HOUSE, house.marker("entry"), Gate.NONE));
+        portals.add(new Portal("house_exit", AreaId.HOUSE, house.marker("entry"), 22f,
+                AreaId.ISLAND, new GridPoint2(front), Gate.NONE));
     }
 
     public static World create() {

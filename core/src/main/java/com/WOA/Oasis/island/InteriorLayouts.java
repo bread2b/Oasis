@@ -2,6 +2,9 @@ package com.WOA.Oasis.island;
 
 import com.badlogic.gdx.math.GridPoint2;
 
+import com.WOA.Oasis.collect.DisplaySlot;
+import com.WOA.Oasis.collect.DisplaySlots;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -26,6 +29,7 @@ import java.util.Map;
  *   洞穴  a 菊石化石  g 祖母绿原石  k 水晶头骨
  *   沉船  B 船钟（主通道甲板）  S 限量球鞋（货舱）  P 珍珠项链（船长室保险柜）
  *   宝库  c 掌上摄像机  s 声呐探测仪  T 青铜雕像（大型，推车运）
+ *  o  小件展台占地 / G 大件地台占地（房子，地面 + 实心；由 {@link DisplaySlots} 生成，见 {@link #house()}）
  * </pre>
  * 布局改动后跑 headless 测试（入口→各标记的可达性、暗舱门控、推车能否到达）。
  */
@@ -102,11 +106,39 @@ public final class InteriorLayouts {
         "WWWWWWWWWWWWWWWWWW",
     };
 
+    /**
+     * 房子内景布局（批5）：32x17，四周是墙，南侧入口 E；展台 'o' / 地台 'G' 的占地与墙面展位都来自 {@link DisplaySlots}
+     * （单一数据源，改展位只改那一处）。墙面展位在北墙（W 墙格）上，不占额外格。
+     */
+    static String[] house() {
+        int w = DisplaySlots.ROOM_W, h = DisplaySlots.ROOM_H;
+        char[][] g = new char[h][w];   // g[row][x]，row 0 = 最北
+        for (int r = 0; r < h; r++) {
+            for (int x = 0; x < w; x++) {
+                boolean wall = r <= 1 || r >= h - 2 || x == 0 || x == w - 1;
+                g[r][x] = wall ? 'W' : 'f';
+            }
+        }
+        for (DisplaySlot s : DisplaySlots.all()) {
+            if (s.type == DisplaySlot.Type.WALL) continue;
+            for (int dx = 0; dx < s.w; dx++) {
+                for (int dy = 0; dy < s.h; dy++) {
+                    g[h - 1 - (s.ty + dy)][s.tx + dx] = s.type == DisplaySlot.Type.LARGE ? 'G' : 'o';
+                }
+            }
+        }
+        g[h - 1 - DisplaySlots.ENTRY_Y][DisplaySlots.ENTRY_X] = 'E';
+        String[] rows = new String[h];
+        for (int r = 0; r < h; r++) rows[r] = new String(g[r]);
+        return rows;
+    }
+
     public static IslandMap build(AreaId area) {
         return switch (area) {
             case CAVE -> parse(CAVE, Region.CAVE, false, TileType.CAVE_FLOOR);
             case WRECK -> parse(WRECK, Region.LAGOON, true, TileType.DECK);
             case VAULT -> parse(VAULT, Region.RUINS, false, TileType.FLOOR);
+            case HOUSE -> parse(house(), Region.MEADOW, false, TileType.FLOOR);
             case ISLAND -> throw new IllegalArgumentException("ISLAND is generated, not a layout");
         };
     }
@@ -140,6 +172,7 @@ public final class InteriorLayouts {
                     case 'd' -> t = TileType.DARK_DECK;
                     case 'W' -> t = TileType.WALL;
                     case 'f' -> t = TileType.FLOOR;
+                    case 'o', 'G' -> { t = TileType.FLOOR; solid[x][y] = true; }   // 展台 / 地台占地
                     case 'E' -> { t = ground; markers.put("entry", new GridPoint2(x, y)); }
                     case 'm' -> { t = TileType.ROCK; markers.put("mural", new GridPoint2(x, y)); }
                     case 'n' -> { t = TileType.HULL; markers.put("nameplate", new GridPoint2(x, y)); }

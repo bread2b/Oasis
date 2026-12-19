@@ -34,7 +34,7 @@ import com.WOA.Oasis.tools.ToolType;
 public class Hud {
 
     /** 面板种类；NONE = 没有打开任何面板（玩家可移动） */
-    public enum Panel { NONE, COLLECTION, PHOTOS }
+    public enum Panel { NONE, COLLECTION, PHOTOS, DISPLAY }
 
     private static final float MESSAGE_SECONDS = 2.5f;
     private static final int BAR_SCALE = 2;
@@ -75,6 +75,7 @@ public class Hud {
     private float uiTime;
     private final CodexPanel codex = new CodexPanel();
     private final PhotoAlbumPanel album = new PhotoAlbumPanel();
+    private final DisplayPanel displayPanel = new DisplayPanel();
 
     // 光照层
     private final Color lightTint = new Color(0, 0, 0, 0);
@@ -253,6 +254,24 @@ public class Hud {
     /** 面板打开时的键盘输入（选择/切页签）；由 GameScreen 每帧调用 */
     public void handlePanelInput(CollectionState collection) {
         if (panel == Panel.COLLECTION) codex.handleInput(collection);
+        if (panel == Panel.DISPLAY) displayPanel.handleInput(collection);
+    }
+
+    /** 收藏室展位面板（批5）：空展位的选择列表 */
+    public void openDisplayPick(com.WOA.Oasis.collect.DisplaySlot slot, java.util.List<com.WOA.Oasis.collect.CollectibleDef> candidates) {
+        displayPanel.openPick(slot, candidates);
+        panel = Panel.DISPLAY;
+    }
+
+    /** 收藏室展位面板（批5）：已摆件的详情 / 取下 */
+    public void openDisplayDetail(com.WOA.Oasis.collect.DisplaySlot slot, String collectibleId) {
+        displayPanel.openDetail(slot, collectibleId);
+        panel = Panel.DISPLAY;
+    }
+
+    /** 取走展位面板发出的放置/取下请求；没有返回 null */
+    public DisplayPanel.Request pollDisplayRequest() {
+        return displayPanel.poll();
     }
 
     public void togglePanel(Panel p) { panel = panel == p ? Panel.NONE : p; }
@@ -287,7 +306,8 @@ public class Hud {
         if (countPulse > 0f && ((int) (countPulse * 8f) & 1) == 0) font.setColor(ACCENT);
         font.draw(batch, collection.getOwnedCount() + "/" + collection.getTotalCount()
                 + " (" + collection.getCompletionPercent() + "%)"
-                + "   Photos " + collection.getPhotos().size() + "   Clues " + collection.getCluePhotoCount() + "/3",
+                + "   Photos " + collection.getPhotos().size() + "   Clues " + collection.getCluePhotoCount() + "/3"
+                + (collection.getDisplay().count() > 0 ? "   Displayed " + collection.getDisplay().count() + "/" + collection.getTotalCount() : ""),
                 32, screenHeight - 32);
         font.setColor(Color.WHITE);
         if (objective != null) {
@@ -317,6 +337,7 @@ public class Hud {
 
         // 4) 面板
         if (panel == Panel.COLLECTION) codex.render(batch, font, px, collection, screenWidth, screenHeight);
+        if (panel == Panel.DISPLAY) displayPanel.render(batch, font, px, collection, screenWidth, screenHeight);
         if (panel == Panel.PHOTOS) album.render(batch, font, px, collection, tools.has(ToolType.CAMERA), screenWidth, screenHeight);
 
         // 4b) 小地图（不阻挡移动；内景里没有）

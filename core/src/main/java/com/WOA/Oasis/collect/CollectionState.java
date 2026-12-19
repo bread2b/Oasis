@@ -185,6 +185,16 @@ public class CollectionState {
         return display;
     }
 
+    /** 能摆进这个展位的候选：已拥有、还没展示、类型匹配；按获得顺序（批5 选择列表） */
+    public List<CollectibleDef> getDisplayCandidates(DisplaySlot slot) {
+        List<CollectibleDef> out = new ArrayList<>();
+        for (String id : owned.keySet()) {
+            CollectibleDef d = CollectibleCatalog.get(id);
+            if (slot.accepts(d) && !display.isDisplayed(id)) out.add(d);
+        }
+        return out;
+    }
+
     public void clear() {
         owned.clear();
         unseen.clear();

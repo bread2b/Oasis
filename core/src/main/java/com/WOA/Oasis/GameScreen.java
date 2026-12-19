@@ -19,9 +19,14 @@ import com.WOA.Oasis.collect.CollectibleDef;
 import com.WOA.Oasis.collect.CollectibleSpot;
 import com.WOA.Oasis.collect.CollectibleSpots;
 import com.WOA.Oasis.collect.CollectionState;
+import com.WOA.Oasis.collect.DisplayLayout;
+import com.WOA.Oasis.collect.DisplaySlot;
+import com.WOA.Oasis.collect.DisplaySlots;
 import com.WOA.Oasis.collect.Milestones;
 import com.WOA.Oasis.collect.PhotoSubject;
 import com.WOA.Oasis.gui.CodexPanel;
+import com.WOA.Oasis.gui.DisplayPanel;
+import com.WOA.Oasis.gui.DisplayRoomView;
 import com.WOA.Oasis.gui.FloatingTexts;
 import com.WOA.Oasis.gui.Hud;
 import com.WOA.Oasis.gui.Pixel;
@@ -68,6 +73,8 @@ import java.util.List;
  * 批4：30 件收藏品放进世界（CollectibleSpots → 交互点 + 占位精灵），E 拿取走 acquire 流程（飘字 + 图鉴 + 获取记录
  * + 集齐地点/类别/全部的横幅）；手推车（HandCart）：车旁 E 挂上，挂着时附近没有别的交互点按 E 放下，大件装车后推回房门口卸下；
  * 瞭望塔梯子脚本攀爬；电台站宝库门（3 张线索照片）通往宝库内景。
+ * 批5：房子门通往收藏室内景（AreaId.HOUSE）；室内展位（DisplaySlots）E 键打开面板——空位选择已获未展示的收藏品摆上，
+ * 有摆件查看详情或取下（DisplayLayout 校验，DisplayRoomView 画展位与摆件）。
  */
 public class GameScreen implements Screen {
 
@@ -123,6 +130,8 @@ public class GameScreen implements Screen {
     private final List<WorldSprites.ItemSprite> itemSprites = new ArrayList<>();
     private final Texture cartTex;
     private final WorldSprites.CartSprite cartSprite;
+    // 批5：收藏室展位与摆件
+    private final DisplayRoomView displayView;
 
     /** 交互动作可用的游戏状态 */
     private final InteractionContext interactionContext = new InteractionContext() {
@@ -139,6 +148,7 @@ public class GameScreen implements Screen {
         @Override public void climb(boolean up) { startClimb(up); }
         @Override public void parkCart() { GameScreen.this.parkCart(); }
         @Override public void climbLadder(Runnable atTop) { startLadderClimb(atTop); }
+        @Override public void openDisplaySlot(String slotId) { GameScreen.this.openDisplaySlot(slotId); }
     };
 
     public GameScreen(MainGame game) {
@@ -157,6 +167,7 @@ public class GameScreen implements Screen {
         cartTex = new Texture(Gdx.files.internal("buildings_c/cart.png"));
         cartTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         cartSprite = new WorldSprites.CartSprite(cart, cartTex, Pixel.get());
+        displayView = new DisplayRoomView(Pixel.get(), collection.getDisplay());
         player = new Player(world.island().getSpawnX(), world.island().getSpawnY());
         hud = new Hud(Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         hud.setMap(world.island());
@@ -235,6 +246,7 @@ public class GameScreen implements Screen {
             case WRECK -> ScreenUtils.clear(0.02f, 0.06f, 0.09f, 1f);
             case CAVE -> ScreenUtils.clear(0f, 0f, 0f, 1f);
             case VAULT -> ScreenUtils.clear(0.03f, 0.03f, 0.04f, 1f);
+            case HOUSE -> ScreenUtils.clear(0.05f, 0.04f, 0.05f, 1f);
         }
         viewport.apply();
         updateDecor();
@@ -246,7 +258,12 @@ public class GameScreen implements Screen {
         entities.add(player);
         if (area == AreaId.ISLAND) for (Critter c : critters) entities.add(c);
         addWorldItems();
+        if (area == AreaId.HOUSE) {
+            displayView.update(renderer.getTime());
+            displayView.addEntities(entities);
+        }
         renderer.renderEntities(game.batch, camera, entities, area == AreaId.ISLAND ? clock.getDarkness() : 1f);
+        if (area == AreaId.HOUSE) displayView.drawLabels(game.batch);
         FloatingTexts.getInstance().render(game.batch);
         game.batch.end();
 
@@ -315,11 +332,50 @@ public class GameScreen implements Screen {
         hud.queueMessage("New find: " + def.name + " [" + def.rarity.label + "]  "
                 + collection.getOwnedCount() + "/" + collection.getTotalCount() + "   (Tab: codex)", 3f);
         hud.pulseCount();
+        if (collection.getOwnedCount() == 1) {
+            hud.queueMessage("Tip: take finds home to show them off - E at your front door, then E at an empty stand", 7f);
+        }
         for (Milestones.Milestone m : Milestones.after(collection, id)) {
             boolean big = m.type == Milestones.Type.COMPLETE;
             hud.queueBanner(m.title, m.subtitle, big ? 8f : 4f, big);
         }
         return true;
+    }
+
+    // ===================== 收藏室展示（批5）=====================
+
+    /** 展位交互：空位 → 选择列表，有摆件 → 详情（可取下） */
+    private void openDisplaySlot(String slotId) {
+        DisplaySlot slot = DisplaySlots.get(slotId);
+        if (slot == null) return;
+        String placed = collection.getDisplay().get(slotId);
+        if (placed != null) hud.openDisplayDetail(slot, placed);
+        else hud.openDisplayPick(slot, collection.getDisplayCandidates(slot));
+    }
+
+    /** 展位面板发出的放置/取下请求：由 DisplayLayout 校验后执行 */
+    private void applyDisplayRequest(DisplayPanel.Request r) {
+        DisplayLayout layout = collection.getDisplay();
+        String nm = nameOf(r.collectibleId);
+        if (r.type == DisplayPanel.Request.Type.PLACE) {
+            DisplayLayout.Result res = layout.tryPlace(r.slotId, r.collectibleId, collection::isOwned);
+            if (res != DisplayLayout.Result.OK) {
+                hud.showMessage(res.text, 3f);
+                return;
+            }
+            hud.closePanel();
+            FloatingTexts.getInstance().add(player.getCenterX() - 24f, player.getY() + Player.SIZE + 10f,
+                    "On display: " + nm, FloatingTexts.GOOD);
+            hud.showMessage("Displayed " + nm + "   " + layout.count() + "/" + collection.getTotalCount()
+                    + " (" + layout.getPercent() + "%) of the collection on show", 3.5f);
+            if (layout.isComplete()) {
+                hud.queueBanner("MUSEUM COMPLETE", "All " + collection.getTotalCount() + " finds on display", 8f, true);
+            }
+        } else {
+            String removed = layout.remove(r.slotId);
+            hud.closePanel();
+            if (removed != null) hud.showMessage("Took down " + nameOf(removed) + " - it's back in your collection", 3f);
+        }
     }
 
     // ===================== 场景切换 / 攀爬 / 氧气 =====================
@@ -359,8 +415,12 @@ public class GameScreen implements Screen {
                     ? "Your headlamp cuts through the dark"
                     : "Pitch black. Switch your Headlamp on (4, then F)", 4f);
             case VAULT -> hud.showMessage("Fluorescent tubes flicker on. Shelves... and a statue under a dust sheet", 4f);
+            case HOUSE -> hud.showMessage(collection.getOwnedCount() > collection.getDisplay().count()
+                    ? "Your collection room. Walk up to an empty stand or wall mount and press E to display a find"
+                    : "Your collection room. Displayed pieces: walk up and press E to inspect", 4f);
             case ISLAND -> hud.showMessage(from == AreaId.WRECK ? "You surface and gulp fresh air"
-                    : from == AreaId.VAULT ? "Back up in the radio station" : "Back in the daylight", 3f);
+                    : from == AreaId.VAULT ? "Back up in the radio station"
+                    : from == AreaId.HOUSE ? "Back outside" : "Back in the daylight", 3f);
         }
     }
 
@@ -483,10 +543,11 @@ public class GameScreen implements Screen {
         if (Gdx.input.isKeyJustPressed(Input.Keys.M)) hud.toggleMinimap();
 
         // Tab / I：背包与收藏图鉴（合一）；P：相册
-        if (Gdx.input.isKeyJustPressed(Input.Keys.TAB) || Gdx.input.isKeyJustPressed(Input.Keys.I)) {
+        boolean displayOpen = hud.getPanel() == Hud.Panel.DISPLAY;   // 展位面板里不响应图鉴/相册键（I、P 等）
+        if (!displayOpen && (Gdx.input.isKeyJustPressed(Input.Keys.TAB) || Gdx.input.isKeyJustPressed(Input.Keys.I))) {
             hud.togglePanel(Hud.Panel.COLLECTION);
         }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.P)) hud.togglePanel(Hud.Panel.PHOTOS);
+        if (!displayOpen && Gdx.input.isKeyJustPressed(Input.Keys.P)) hud.togglePanel(Hud.Panel.PHOTOS);
 
         // F5 存档
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
@@ -513,6 +574,8 @@ public class GameScreen implements Screen {
 
         if (hud.isPanelOpen()) {   // 面板打开：键盘归面板，世界内操作屏蔽
             hud.handlePanelInput(collection);
+            DisplayPanel.Request req = hud.pollDisplayRequest();
+            if (req != null) applyDisplayRequest(req);
             return;
         }
         if (player.isScripted() || pendingTravel != null) return;   // 攀爬/切换场景中
@@ -736,6 +799,7 @@ public class GameScreen implements Screen {
                 tmpTint.set(0.02f, 0.12f, 0.20f, 0.55f);
                 if (lamp) holeR = LAMP_RADIUS * 1.1f * scale * flicker;
             }
+            case HOUSE -> tmpTint.set(0.10f, 0.06f, 0.02f, 0.05f);   // 暖黄的室内灯光
             case VAULT -> {   // 日光灯管忽明忽暗
                 float buzz = MathUtils.sin(renderer.getTime() * 17f) > 0.93f ? 0.15f : 0f;
                 tmpTint.set(0.04f, 0.05f, 0.08f, 0.35f + buzz);
@@ -747,13 +811,18 @@ public class GameScreen implements Screen {
 
         hud.setDetector(tools.isSelected(ToolType.METAL_DETECTOR), toolSystem.signal(area, fx, fy));
         hud.setOxygen(area == AreaId.WRECK ? oxygen : -1f);
-        hud.setObjective(cart.isLoaded()
+        DisplayLayout shown = collection.getDisplay();
+        hud.setObjective(area == AreaId.HOUSE
+                ? "On display " + shown.count() + "/" + collection.getTotalCount() + " (" + shown.getPercent() + "%)"
+                    + "  -  E at an empty spot to place a find"
+                : cart.isLoaded()
                 ? "Haul the " + nameOf(cart.getLoad()) + " home to your front door (E there to unload)"
                 : toolSystem.objective());
         hud.setAreaLabel(switch (area) {
             case WRECK -> "SHIPWRECK - underwater";
             case CAVE -> "DARK CAVE";
             case VAULT -> "RADIO VAULT";
+            case HOUSE -> "YOUR HOUSE - COLLECTION ROOM";
             case ISLAND -> null;
         });
         hud.setCartStatus(cart.isHitched()
@@ -811,6 +880,7 @@ public class GameScreen implements Screen {
         player.dispose();
         renderer.dispose();
         cartTex.dispose();
+        displayView.dispose();
         hud.dispose();
     }
 }

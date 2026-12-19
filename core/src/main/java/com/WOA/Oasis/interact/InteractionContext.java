@@ -52,4 +52,10 @@ public interface InteractionContext {
      * headless 假实现可直接执行 atTop。
      */
     void climbLadder(Runnable atTop);
+
+    /**
+     * 打开收藏室展位（批5）：空展位 → 选择列表（已获未展示、类型匹配），有摆件 → 详情（可取下）。
+     * headless 假实现可记录 slotId。
+     */
+    void openDisplaySlot(String slotId);
 }

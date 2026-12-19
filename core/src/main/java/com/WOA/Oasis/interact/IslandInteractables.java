@@ -5,6 +5,9 @@ import com.badlogic.gdx.math.GridPoint2;
 import com.WOA.Oasis.collect.CollectibleDef;
 import com.WOA.Oasis.collect.CollectibleSpot;
 import com.WOA.Oasis.collect.CollectibleSpots;
+import com.WOA.Oasis.collect.DisplayLayout;
+import com.WOA.Oasis.collect.DisplaySlot;
+import com.WOA.Oasis.collect.DisplaySlots;
 import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.collect.PhotoSubject;
 import com.WOA.Oasis.island.AreaId;
@@ -37,6 +40,8 @@ public final class IslandInteractables {
 
     /** 收藏品交互点 id 前缀 */
     public static final String ITEM_PREFIX = "item:";
+    /** 收藏室展位交互点 id 前缀（批5） */
+    public static final String SLOT_PREFIX = "slot:";
 
     private IslandInteractables() {}
 
@@ -50,6 +55,7 @@ public final class IslandInteractables {
         out.put(AreaId.WRECK, wreck(d));
         out.put(AreaId.CAVE, cave(d));
         out.put(AreaId.VAULT, vault(d));
+        out.put(AreaId.HOUSE, house(d));
         for (CollectibleSpot s : d.spots.all()) {
             Interactable i = item(d, s);
             if (i != null) out.get(s.area).add(i);
@@ -71,24 +77,29 @@ public final class IslandInteractables {
         HandCart cart = d.cart;
         InteractionSystem s = new InteractionSystem();
 
-        // 房子门口：推车装着大件时在这里卸货入藏
+        // 房子门口：推车装着大件时在这里卸货入藏；否则进入收藏室（批5）。挂着空推车进门会自动把车停在门外
+        Portal houseEnter = world.portal("house_enter");
         float doorX = map.landmarkCenterX(Landmark.HOUSE_DOOR), doorY = map.landmarkCenterY(Landmark.HOUSE_DOOR);
         s.add(at(map, "house_door", Landmark.HOUSE_DOOR, 36f,
                 () -> cart.isLoaded()
                         ? (cart.within(AreaId.ISLAND, doorX, doorY, HandCart.UNLOAD_RADIUS)
                             ? "Unload the " + name(cart.getLoad()) + " into your house"
                             : "Bring the cart to the door to unload")
-                        : "Enter house",
+                        : "Enter your house",
                 ctx -> {
                     HandCart c = ctx.cart();
                     if (c.isLoaded() && c.within(AreaId.ISLAND, doorX, doorY, HandCart.UNLOAD_RADIUS)) {
                         String id = c.getLoad();
                         CollectibleDef def = com.WOA.Oasis.collect.CollectibleCatalog.get(id);
-                        if (ctx.acquire(id, def.location.id, def.method + " - hauled home by hand cart")) c.unload();
+                        if (ctx.acquire(id, def.location.id, def.method + " - hauled home by hand cart")) {
+                            c.unload();
+                            ctx.message("Unloaded the " + name(id) + ". E again to go in and put it on display");
+                        }
                     } else if (c.isLoaded()) {
                         ctx.message("Wheel the cart right up to the front door to unload the " + name(c.getLoad()));
                     } else {
-                        ctx.message("Your house - display room coming soon. Big finds: haul them here on the hand cart");
+                        if (c.isHitched()) ctx.parkCart();
+                        ctx.travel(houseEnter);
                     }
                 }));
 
@@ -264,6 +275,25 @@ public final class IslandInteractables {
         InteractionSystem s = new InteractionSystem();
         Portal exit = d.world.portal("vault_exit");
         s.add(portal(exit, () -> "Leave the vault", ctx -> ctx.travel(exit)));
+        return s;
+    }
+
+    // ===================== 房子内景（收藏室）=====================
+    /** 出口 + 每个展位一个交互点（id = "slot:" + 展位 id）；空展位开选择列表，有摆件开详情 */
+    private static InteractionSystem house(Deps d) {
+        InteractionSystem s = new InteractionSystem();
+        Portal exit = d.world.portal("house_exit");
+        s.add(portal(exit, () -> "Leave the house", ctx -> ctx.travel(exit)));
+        DisplayLayout layout = d.collection.getDisplay();
+        for (DisplaySlot slot : DisplaySlots.all()) {
+            s.add(new Interactable(SLOT_PREFIX + slot.id, slot.centerX(), slot.centerY(), slot.type.radius,
+                    () -> {
+                        String placed = layout.get(slot.id);
+                        return placed != null ? "Inspect " + name(placed) + " (take down)"
+                                : "Display a find here (" + slot.type.label + ")";
+                    },
+                    ctx -> ctx.openDisplaySlot(slot.id)));
+        }
         return s;
     }
 

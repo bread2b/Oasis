@@ -41,8 +41,11 @@ public final class SaveManager {
      * v1/v2 存档：area 缺省为 ISLAND，照片只有 id（时间记为未知），没有挖过的点与旗标。
      * v4（批4）：手推车 cartArea/cartX/cartY/cartHitched/cartLoad；area 可为 VAULT。
      * v1–v3 存档：推车放回房子旁（空车、未挂）；批3 已挖过的埋藏点因为新加了收藏品会重新有信号（ToolSystem#isExhausted）。
+     * v5（批5）：收藏室展示布局（display：展位 id → 收藏品 id，展位目录见 DisplaySlots）；area 可为 HOUSE。
+     * v1–v4 存档：没有有效展示布局（v1 批0 骨架的 "pedestal_1" 之类展位 id 在新目录里不存在，读档时丢弃）。
+     * 读档校验：展位不存在、没拥有、类型不匹配（大件上了小展位）、展位重复、同一件摆两处的条目一律丢弃。
      */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     public static final String PATH = ".oasis/collectathon-save.json";
 
     private SaveManager() {}
@@ -213,9 +216,11 @@ public final class SaveManager {
         }
         if (d.display != null) {
             for (DisplayLayout.Placement p : d.display) {
-                // 只允许展示已拥有的收藏品
-                if (p != null && collection.isOwned(p.collectibleId)) {
-                    collection.getDisplay().place(p.slotId, p.collectibleId);
+                if (p == null) continue;
+                // 统一走 DisplayLayout 的校验：展位存在、已拥有、类型匹配、不重复占用
+                DisplayLayout.Result res = collection.getDisplay().tryPlace(p.slotId, p.collectibleId, collection::isOwned);
+                if (res != DisplayLayout.Result.OK && Gdx.app != null) {
+                    Gdx.app.log("Save", "dropped display entry " + p.slotId + " -> " + p.collectibleId + ": " + res);
                 }
             }
         }
