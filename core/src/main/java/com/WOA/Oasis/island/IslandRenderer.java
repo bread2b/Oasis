@@ -5,9 +5,14 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.Array;
+
+import com.WOA.Oasis.art.PropArt;
+import com.WOA.Oasis.art.TileArt;
+import com.WOA.Oasis.gui.Art;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -25,6 +30,8 @@ import java.util.List;
  * 壁画/铭牌/暗舱宝箱）。暗舱地板在头灯没开时画成全黑（看不见里面）。
  * 批4：码头栈道瓦片、陨坑/坠机点地面、机身残骸、塔梯、宝库门（敞开状态）与宝库内的基座/货架。
  * 收藏品与手推车本身由 gui.WorldSprites 画，作为 extras 参与 y 排序。
+ * 批6：热带复古正式美术——地形用图集（选块规则 {@link TileArt}），建筑/植被用 {@link PropArt} 指定的贴图
+ * （tools/collectathon/ 生成）；水面在图集瓦片上再叠代码驱动的起伏、波光与泡沫。资源缺失时退回下面的色块占位。
  */
 public class IslandRenderer {
 
@@ -45,6 +52,8 @@ public class IslandRenderer {
     private boolean vaultRevealed;
     private boolean vaultOpen;
     private final List<GridPoint2> holes = new ArrayList<>();
+    private final Art art = Art.get();
+    private final int[] overlayBuf = new int[12];
 
     public IslandRenderer(IslandMap map, Texture pixel) {
         this.map = map;
@@ -132,7 +141,35 @@ public class IslandRenderer {
         b.draw(pixel, x, y, w, h);
     }
 
+    /** 正式瓦片：基础块 + 叠加件；水面再叠一层随时间起伏的明暗 */
+    private boolean drawTileArt(SpriteBatch b, int tx, int ty, TileType t) {
+        if (!art.hasTerrain()) return false;
+        float px = tx * T, py = ty * T;
+        if (t == TileType.DARK_DECK && !lampOn) {
+            rect(b, 0x020304FF, px, py, T, T);   // 没开头灯：漆黑一片，看不见里面
+            return true;
+        }
+        int frame = ((int) (time / 0.45f)) & 1;
+        b.setColor(Color.WHITE);
+        b.draw(art.cell(TileArt.base(map, tx, ty, frame)), px, py);
+        if (t.isWater()) {
+            float wave = MathUtils.sin(time * 1.2f + tx * 0.45f + ty * 0.30f) * 0.5f
+                       + MathUtils.sin(time * 0.7f - tx * 0.20f + ty * 0.55f) * 0.5f;
+            if (wave > 0) b.setColor(1f, 1f, 1f, wave * 0.10f);
+            else b.setColor(0.05f, 0.15f, 0.3f, -wave * 0.12f);
+            rect(b, px, py, T, T);
+            b.setColor(Color.WHITE);
+        }
+        int n = TileArt.overlays(map, tx, ty, frame, overlayBuf);
+        for (int i = 0; i < n; i++) {
+            TextureRegion r = art.cell(overlayBuf[i]);
+            if (r != null) b.draw(r, px, py);
+        }
+        return true;
+    }
+
     private void drawTile(SpriteBatch b, int tx, int ty, TileType t) {
+        if (drawTileArt(b, tx, ty, t)) return;
         float px = tx * T, py = ty * T;
         float v = 1f + (hash(tx, ty, 1) - 0.5f) * 0.07f;   // 细微明暗，打破棋盘感
         switch (t) {
@@ -442,6 +479,26 @@ public class IslandRenderer {
     private void drawProp(SpriteBatch b, Prop p, float darkness) {
         float px = p.tx * T, py = p.ty * T;
         b.setColor(Color.WHITE);
+        PropArt.Placement pl = PropArt.of(p, darkness > 0.15f);
+        Texture tex = art.tex(pl.path);
+        if (tex != null) {
+            float x = pl.centerX ? px + T / 2f - tex.getWidth() / 2f : px + pl.dx;
+            float y = py + pl.dy;
+            if (p.type == PropType.SHIPWRECK) {             // 半沉的船身随浪起伏 + 水线
+                y += Math.round(MathUtils.sin(time * 1.1f) * 0.8f);
+                b.draw(tex, x, y);
+                b.setColor(1f, 1f, 1f, 0.45f);
+                rect(b, px, py + 2, 96, 2);
+            } else {
+                b.draw(tex, x, y);
+            }
+            if (p.type == PropType.RADIO_MAST && ((int) (time * 1.5f) & 1) == 0) {   // 航空障碍灯闪烁
+                b.setColor(1f, 0.35f, 0.25f, 0.85f);
+                rect(b, x + 10, y + 69, 4, 3);
+            }
+            b.setColor(Color.WHITE);
+            return;
+        }
         switch (p.type) {
             case PALM, MANGO -> {
                 Texture t = propTex.get(p.type);

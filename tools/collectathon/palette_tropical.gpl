@@ -1,0 +1,167 @@
+GIMP Palette
+Name: oasis_tropical_retro
+Columns: 8
+#
+251 227 160	sand_0
+242 208 137	sand_1
+231 189 118	sand_2
+216 167 101	sand_3
+194 143  89	sand_4
+162 115  74	sand_5
+129  91  60	sand_6
+201 149  95	earth_0
+168 104  60	earth_1
+140  83  47	earth_2
+115  69  42	earth_3
+ 92  54  35	earth_4
+ 71  48  32	earth_5
+ 48  30  20	earth_6
+ 49  29  20	earth_7
+201 126  90	roof_0
+168  82  49	roof_1
+138  62  41	roof_2
+160 210  69	grass_0
+136 182  53	grass_1
+109 161  34	grass_2
+ 89 140  35	grass_3
+ 72 119  30	grass_4
+ 55 100  28	grass_5
+ 42  80  27	grass_6
+ 31  64  26	grass_7
+ 22  46  24	grass_8
+159 223 222	water_0
+121 204 207	water_1
+ 89 182 191	water_2
+ 65 154 167	water_3
+ 47 131 144	water_4
+ 33 109 123	water_5
+ 25  87 101	water_6
+ 18  67  79	water_7
+ 11  50  59	water_8
+104 139 152	steel_0
+ 72 106 120	steel_1
+ 44  78  92	steel_2
+196 161 132	dust_0
+185 128  63	dust_1
+244 185 114	glint_0
+229 142  78	glint_1
+207 194 177	stone_0
+163 151 139	stone_1
+120 109 102	stone_2
+ 82  71  65	stone_3
+246 218 122	gold_0
+221 174  68	gold_1
+168 116  42	gold_2
+255 226 160	accent_0
+255 210 122	accent_1
+240 160  64	accent_2
+216 106  58	accent_3
+200 106 138	accent_4
+232 228 216	accent_5
+110 138 208	accent_6
+184 245 234	lagoon_0
+134 230 220	lagoon_1
+ 92 210 208	lagoon_2
+ 59 184 196	lagoon_3
+ 44 156 182	lagoon_4
+ 35 129 164	lagoon_5
+ 42 138 176	deep_0
+ 31 111 154	deep_1
+ 26  91 134	deep_2
+ 22  74 114	deep_3
+ 18  58  94	deep_4
+ 15  44  74	deep_5
+154 219  98	jungle_0
+108 194  78	jungle_1
+ 69 164  67	jungle_2
+ 46 134  64	jungle_3
+ 34 106  55	jungle_4
+ 26  82  46	jungle_5
+ 20  62  37	jungle_6
+230 215 190	cliff_0
+205 183 151	cliff_1
+174 150 119	cliff_2
+140 118  93	cliff_3
+108  90  73	cliff_4
+ 81  67  56	cliff_5
+ 61  51  45	cliff_6
+244 247 248	chrome_0
+203 213 219	chrome_1
+160 174 184	chrome_2
+118 131 143	chrome_3
+ 84  95 107	chrome_4
+ 60  68  79	chrome_5
+246 240 223	beige_0
+230 220 194	beige_1
+207 194 162	beige_2
+176 162 131	beige_3
+140 127 100	beige_4
+106  96  76	beige_5
+110 110 120	char_0
+ 85  85  95	char_1
+ 67  67  76	char_2
+ 52  52  60	char_3
+ 41  41  47	char_4
+255 240 138	hazard_0
+255 210  63	hazard_1
+255 174  43	hazard_2
+242 130  30	hazard_3
+201  90  22	hazard_4
+143  61  18	hazard_5
+255 156 136	red_0
+244  91  75	red_1
+204  54  54	red_2
+150  38  48	red_3
+106  30  40	red_4
+166 242 222	teal_0
+ 94 216 188	teal_1
+ 45 179 154	teal_2
+ 31 134 118	teal_3
+ 23  94  85	teal_4
+217 184 255	purple_0
+174 132 240	purple_1
+131  88 204	purple_2
+ 94  60 158	purple_3
+ 67  43 112	purple_4
+255 198 222	pink_0
+255 134 182	pink_1
+224  80 142	pink_2
+168  52 106	pink_3
+191 224 255	blue_0
+125 182 255	blue_1
+ 76 134 232	blue_2
+ 52  89 184	blue_3
+ 42  63 132	blue_4
+220 239 168	lcd_0
+180 210 126	lcd_1
+134 168  92	lcd_2
+ 92 122  68	lcd_3
+ 62  84  50	lcd_4
+255 242 176	brass_0
+249 215 104	brass_1
+227 174  60	brass_2
+188 134  40	brass_3
+138  94  30	brass_4
+ 94  62  22	brass_5
+242 198 154	bronze_0
+212 154 102	bronze_1
+174 116  70	bronze_2
+130  83  52	bronze_3
+ 92  58  38	bronze_4
+184 232 200	patina_0
+124 198 164	patina_1
+ 82 160 132	patina_2
+ 58 120 100	patina_3
+ 42  86  73	patina_4
+210 255 224	emerald_0
+127 242 168	emerald_1
+ 46 210 122	emerald_2
+ 26 156  90	emerald_3
+ 18 105  62	emerald_4
+255 253 240	glow_0
+255 242 196	glow_1
+255 224 138	glow_2
+255 255 250	pearl_0
+241 236 230	pearl_1
+220 211 207	pearl_2
+189 178 180	pearl_3

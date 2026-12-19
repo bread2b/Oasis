@@ -233,9 +233,61 @@ public final class ToolSystem {
         if (!exploration.hasFlag(ExplorationState.FLAG_VAULT_OPEN)) {
             return "Open the vault door inside the radio station (marked V on the map)";
         }
-        if (collection.isComplete()) return "Collection complete - 30/30! Every treasure on the island is yours";
+        if (collection.isComplete()) {
+            int shown = collection.getDisplay().count();
+            if (shown < collection.getTotalCount()) {
+                return "Collection complete - 30/30! Put every find on display in your house (" + shown + "/"
+                        + collection.getTotalCount() + ")";
+            }
+            return "Museum complete - all 30 treasures are on display. The island is yours!";
+        }
         return "Find the rest of the island's treasures: " + collection.getOwnedCount() + "/" + collection.getTotalCount()
                 + "  (Tab: codex hints, big finds need the hand cart)";
+    }
+
+    /** 目标链的一步（批6 操作说明面板 H 用）：标题、怎么做、是否已完成 */
+    public record GoalStep(String title, String how, boolean done) {}
+
+    /**
+     * 完整目标链（批6）：工具棚 → 探测/挖掘 → 攀爬 → 潜水 → 头灯 → 拍线索 → 宝库 → 集齐 30 → 回家展示。
+     * 按存档状态推导，和 {@link #objective()} 同一套判断；GL 无关，headless 可测。
+     */
+    public List<GoalStep> goalChain() {
+        int clues = collection.getCluePhotoCount(), owned = collection.getOwnedCount(), total = collection.getTotalCount();
+        int shown = collection.getDisplay().count();
+        List<GoalStep> l = new ArrayList<>();
+        l.add(new GoalStep("Tool shed: take the Metal Detector",
+                "The shed is just east of your house. Walk up and press E.", tools.has(ToolType.METAL_DETECTOR)));
+        l.add(new GoalStep("Detect & dig: find the Climbing Rope",
+                "Select the Detector (1). Follow the meter along the beaches, press F to dig at the peak.",
+                tools.has(ToolType.CLIMBING_ROPE)));
+        l.add(new GoalStep("Climb: search the watchtower",
+                "East cliff anchor (A on the map): E to climb. Open the crate at the tower for the Diving Gear.",
+                tools.has(ToolType.DIVING_GEAR)));
+        l.add(new GoalStep("Dive: explore the lagoon shipwreck",
+                "Swim out to the wreck's hatch on its deep-water side, E to dive. Watch your oxygen.",
+                tools.has(ToolType.HEADLAMP)));
+        l.add(new GoalStep("Light: enter the dark cave",
+                "Headlamp: 4 then F to switch it on. The cave (C) is in the northwest.", tools.has(ToolType.CAMERA)));
+        l.add(new GoalStep("Photograph the 3 vault clues (" + clues + "/" + PhotoSubject.clueCount() + ")",
+                "Camera: 5, F to snap. Cave mural, view from the tower, wreck nameplate. P = album.",
+                collection.isVaultRevealed()));
+        l.add(new GoalStep("Open the radio station vault",
+                "The vault door (V) is inside the radio station compound.",
+                exploration.hasFlag(ExplorationState.FLAG_VAULT_OPEN)));
+        l.add(new GoalStep("Collect all 30 treasures (" + owned + "/" + total + ")",
+                "Tab = codex with location hints. Big finds: hitch the hand cart (E) and haul them home.",
+                collection.isComplete()));
+        l.add(new GoalStep("Display your collection at home (" + shown + "/" + total + ")",
+                "Enter your house, stand at an empty stand or wall hook and press E to place a find.",
+                total > 0 && shown >= total));
+        return l;
+    }
+
+    /** 目标链里第一个没完成的步骤序号（全部完成返回 size） */
+    public static int currentStep(List<GoalStep> chain) {
+        for (int i = 0; i < chain.size(); i++) if (!chain.get(i).done()) return i;
+        return chain.size();
     }
 
     private static float dist(float ax, float ay, float bx, float by) {

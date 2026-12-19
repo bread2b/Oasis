@@ -12,7 +12,9 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.MathUtils;
 
 import java.util.ArrayDeque;
+import java.util.List;
 
+import com.WOA.Oasis.art.ArtPaths;
 import com.WOA.Oasis.collect.CollectionState;
 import com.WOA.Oasis.island.GameClock;
 import com.WOA.Oasis.island.IslandMap;
@@ -30,11 +32,12 @@ import com.WOA.Oasis.tools.ToolType;
  * - 金属探测器信号表（手持时显示，LCD 风格 10 段，颜色随强度从绿到红，指示灯闪烁频率随强度变快）；
  * - 氧气条（沉船舱室里）、左上角“目标”一行（教程引导）、相册面板（P）。
  * 批4：收藏计数带百分比并在新获得时闪一下；手推车状态行；里程碑大字横幅（集齐地点 / 类别 / 30/30）。
+ * 批6：操作说明 / 目标链面板（H，{@link HelpPanel}，新开局自动打开一次）；右下角常驻 “H Help” 提示；道具栏用热带调色版 ui_c。
  */
 public class Hud {
 
     /** 面板种类；NONE = 没有打开任何面板（玩家可移动） */
-    public enum Panel { NONE, COLLECTION, PHOTOS, DISPLAY }
+    public enum Panel { NONE, COLLECTION, PHOTOS, DISPLAY, HELP }
 
     private static final float MESSAGE_SECONDS = 2.5f;
     private static final int BAR_SCALE = 2;
@@ -76,6 +79,8 @@ public class Hud {
     private final CodexPanel codex = new CodexPanel();
     private final PhotoAlbumPanel album = new PhotoAlbumPanel();
     private final DisplayPanel displayPanel = new DisplayPanel();
+    private final HelpPanel helpPanel = new HelpPanel();
+    private List<ToolSystem.GoalStep> goalChain;
 
     // 光照层
     private final Color lightTint = new Color(0, 0, 0, 0);
@@ -101,13 +106,19 @@ public class Hud {
 
     public Hud(int screenWidth, int screenHeight) {
         font.setUseIntegerPositions(true);
-        toolbarTex = new Texture(Gdx.files.internal("ui_c/toolbar.png"));
+        // 批6：ui_c 的道具栏/选中框按热带调色板重新着色后的版本（tools/collectathon/recolor.py），缺失时用 ui_c 原图
+        toolbarTex = new Texture(Gdx.files.internal(firstExisting(ArtPaths.TOOLBAR, "ui_c/toolbar.png")));
         toolbarTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         toolbarRegion = new TextureRegion(toolbarTex, 0, 0, BAR_W, BAR_H);
-        slotSelectTex = new Texture(Gdx.files.internal("ui_c/slot_select.png"));
+        slotSelectTex = new Texture(Gdx.files.internal(firstExisting(ArtPaths.SLOT_SELECT, "ui_c/slot_select.png")));
         slotSelectTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         lightHole = buildLightHole(128);
         resize(screenWidth, screenHeight);
+    }
+
+    /** 批6 正式图存在就用，否则退回旧资产 */
+    static String firstExisting(String preferred, String fallback) {
+        return Gdx.files.internal(preferred).exists() ? preferred : fallback;
     }
 
     /** 径向渐变贴图：r < 0.45 全透明，0.45..1 平滑过渡到不透明，r >= 1 不透明 */
@@ -250,7 +261,10 @@ public class Hud {
     public Panel getPanel() { return panel; }
     public boolean isPanelOpen() { return panel != Panel.NONE; }
     public void openPanel(Panel p) { panel = p == null ? Panel.NONE : p; }
-    public void closePanel() { panel = Panel.NONE; }
+    public void closePanel() {
+        panel = Panel.NONE;
+        helpPanel.setWelcome(false);
+    }
     /** 面板打开时的键盘输入（选择/切页签）；由 GameScreen 每帧调用 */
     public void handlePanelInput(CollectionState collection) {
         if (panel == Panel.COLLECTION) codex.handleInput(collection);
@@ -274,7 +288,19 @@ public class Hud {
         return displayPanel.poll();
     }
 
-    public void togglePanel(Panel p) { panel = panel == p ? Panel.NONE : p; }
+    public void togglePanel(Panel p) {
+        panel = panel == p ? Panel.NONE : p;
+        if (panel != Panel.HELP) helpPanel.setWelcome(false);
+    }
+
+    /** 新开局：以欢迎页打开操作说明 / 目标链面板 */
+    public void openWelcome() {
+        helpPanel.setWelcome(true);
+        panel = Panel.HELP;
+    }
+
+    /** 目标链（面板打开时 GameScreen 每帧更新） */
+    public void setGoalChain(List<ToolSystem.GoalStep> chain) { goalChain = chain; }
 
     public void render(SpriteBatch batch, GameClock clock, ToolBelt tools, CollectionState collection) {
         Texture px = Pixel.get();
@@ -339,6 +365,15 @@ public class Hud {
         if (panel == Panel.COLLECTION) codex.render(batch, font, px, collection, screenWidth, screenHeight);
         if (panel == Panel.DISPLAY) displayPanel.render(batch, font, px, collection, screenWidth, screenHeight);
         if (panel == Panel.PHOTOS) album.render(batch, font, px, collection, tools.has(ToolType.CAMERA), screenWidth, screenHeight);
+        if (panel == Panel.HELP) helpPanel.render(batch, font, px, goalChain, screenWidth, screenHeight);
+        if (panel == Panel.NONE) {   // 常驻小提示：H 打开操作说明
+            font.getData().setScale(0.85f);
+            font.setColor(TEXT_DIM);
+            layout.setText(font, "H  Help & goals");
+            font.draw(batch, "H  Help & goals", screenWidth - layout.width - 12, BAR_Y + 18);
+            font.getData().setScale(1f);
+            font.setColor(Color.WHITE);
+        }
 
         // 4b) 小地图（不阻挡移动；内景里没有）
         if (minimapVisible && minimap != null) {

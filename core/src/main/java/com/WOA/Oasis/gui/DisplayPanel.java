@@ -174,7 +174,13 @@ public class DisplayPanel {
             CollectibleDef d = candidates.get(i);
             float ry = top - (i - scroll + 1) * ROW;
             if (i == selected) rect(batch, px, new Color(0.30f, 0.24f, 0.14f, 1f), lx + 2, ry, LIST_W - 4, ROW - 2);
-            rect(batch, px, CodexPanel.categoryColor(d.category), lx + 6, ry + 5, 12, 14);
+            Texture icon = Art.get().world(d.id);
+            if (icon != null) {
+                batch.setColor(Color.WHITE);
+                batch.draw(icon, lx + 4, ry + 4);
+            } else {
+                rect(batch, px, CodexPanel.categoryColor(d.category), lx + 6, ry + 5, 12, 14);
+            }
             font.setColor(CodexPanel.rarityColor(d.rarity));
             font.draw(batch, fit(font, d.name, LIST_W - 40), lx + 26, ry + 18);
         }
@@ -186,14 +192,21 @@ public class DisplayPanel {
     private void drawDetail(SpriteBatch batch, BitmapFont font, Texture px, CollectibleDef d, CollectionState col,
                             float dx, float dy, float dw, float dh, boolean withRecord) {
         float tx = dx + 12, tw = dw - 24, ty = dy + dh - 12;
-        float icon = 60f;
+        float icon = 64f;
         rect(batch, px, CodexPanel.rarityColor(d.rarity), tx - 2, ty - icon - 2, icon + 4, icon + 4);
-        rect(batch, px, CodexPanel.categoryColor(d.category), tx, ty - icon, icon, icon);
-        font.getData().setScale(2.5f);
-        font.setColor(Color.WHITE);
-        layout.setText(font, String.valueOf(Character.toUpperCase(initial(d.name))));
-        font.draw(batch, String.valueOf(Character.toUpperCase(initial(d.name))), tx + Math.round((icon - layout.width) / 2f), ty - 12);
-        font.getData().setScale(1f);
+        Texture tex = Art.get().icon(d);
+        if (tex != null) {   // 批6：32x32 正式图标 2 倍
+            rect(batch, px, BG_INNER, tx, ty - icon, icon, icon);
+            batch.setColor(Color.WHITE);
+            batch.draw(tex, tx, ty - icon, icon, icon);
+        } else {
+            rect(batch, px, CodexPanel.categoryColor(d.category), tx, ty - icon, icon, icon);
+            font.getData().setScale(2.5f);
+            font.setColor(Color.WHITE);
+            layout.setText(font, String.valueOf(Character.toUpperCase(initial(d.name))));
+            font.draw(batch, String.valueOf(Character.toUpperCase(initial(d.name))), tx + Math.round((icon - layout.width) / 2f), ty - 12);
+            font.getData().setScale(1f);
+        }
 
         float hx = tx + icon + 12, hw = tw - icon - 12;
         font.setColor(Color.WHITE);

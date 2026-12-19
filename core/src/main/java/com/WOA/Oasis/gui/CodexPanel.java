@@ -37,6 +37,7 @@ public class CodexPanel {
     private static final Color CELL_LOCKED = new Color(0.12f, 0.11f, 0.14f, 1f);
     private static final Color ACCENT = new Color(1.00f, 0.82f, 0.48f, 1f);   // 橙黄警示色
     private static final Color TEXT_DIM = new Color(0.70f, 0.68f, 0.72f, 1f);
+    private static final Color NAME_STRIP = new Color(0.06f, 0.05f, 0.08f, 0.72f);
 
     private static final float CELL = 72f, GAP = 8f, DETAIL_W = 330f;
 
@@ -192,7 +193,14 @@ public class CodexPanel {
         if (owned) {
             rect(batch, px, rarityColor(d.rarity), cx, cy, CELL, CELL);
             rect(batch, px, dark(categoryColor(d.category)), cx + 2, cy + 2, CELL - 4, CELL - 4);
-            drawIconPlaceholder(batch, font, px, d, cx + 10, cy + 20, CELL - 20, 2.0f);
+            Texture icon = Art.get().icon(d);
+            if (icon != null) {   // 批6：32x32 正式图标 2 倍，名称压在底部半透明条上
+                batch.setColor(Color.WHITE);
+                batch.draw(icon, cx + 4, cy + 6, 64, 64);
+                rect(batch, px, NAME_STRIP, cx + 2, cy + 2, CELL - 4, 17);
+            } else {
+                drawIconPlaceholder(batch, font, px, d, cx + 10, cy + 20, CELL - 20, 2.0f);
+            }
             font.getData().setScale(0.75f);
             font.setColor(Color.WHITE);
             font.draw(batch, fit(font, d.name, CELL - 8), cx + 4, cy + 16);
@@ -224,7 +232,7 @@ public class CodexPanel {
         font.setColor(Color.WHITE);
     }
 
-    /** 占位图标：类别色块 + 名称首字母（批6 换 iconPath 的真图）。 */
+    /** 占位图标：类别色块 + 名称首字母（批6 起只在 iconPath 图片缺失时使用）。 */
     private void drawIconPlaceholder(SpriteBatch batch, BitmapFont font, Texture px, CollectibleDef d,
                                      float ix, float iy, float size, float letterScale) {
         rect(batch, px, categoryColor(d.category), ix, iy, size, size - 8);
@@ -248,11 +256,18 @@ public class CodexPanel {
         float tx = dx + 12, tw = dw - 24;
         float ty = dy + dh - 12;
 
-        // 图标 + 名称/稀有度/类别
-        float icon = 60f;
+        // 图标 + 名称/稀有度/类别（批6：64 = 32x32 图标 2 倍）
+        float icon = 64f;
         if (owned) {
             rect(batch, px, rarityColor(d.rarity), tx - 2, ty - icon - 2, icon + 4, icon + 4);
-            drawIconPlaceholder(batch, font, px, d, tx, ty - icon + 8, icon, 2.5f);
+            Texture tex = Art.get().icon(d);
+            if (tex != null) {
+                rect(batch, px, dark(categoryColor(d.category)), tx, ty - icon, icon, icon);
+                batch.setColor(Color.WHITE);
+                batch.draw(tex, tx, ty - icon, icon, icon);
+            } else {
+                drawIconPlaceholder(batch, font, px, d, tx, ty - icon + 8, icon, 2.5f);
+            }
         } else {
             rect(batch, px, CELL_LOCKED, tx - 2, ty - icon - 2, icon + 4, icon + 4);
             font.getData().setScale(2.5f);

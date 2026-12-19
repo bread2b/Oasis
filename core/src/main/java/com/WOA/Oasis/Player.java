@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Array;
 
+import com.WOA.Oasis.art.ArtPaths;
 import com.WOA.Oasis.gui.Pixel;
 import com.WOA.Oasis.island.IslandMap;
 import com.WOA.Oasis.island.MoveAbilities;
@@ -77,11 +78,13 @@ public class Player implements YSorted {
         currentFrame = idleFrame();
     }
 
-    /** player_c/player{dir}{0..3}.png */
+    /** collectathon/player/player{dir}{0..3}.png（批6：player_c 按热带调色板重新着色；缺失时用 player_c 原图） */
     private Animation<TextureRegion> anim(String dir) {
         TextureRegion[] frames = new TextureRegion[4];
         for (int i = 0; i < frames.length; i++) {
-            Texture tex = new Texture(Gdx.files.internal("player_c/player" + dir + i + ".png"));
+            String path = ArtPaths.player(dir, i);
+            if (!Gdx.files.internal(path).exists()) path = "player_c/player" + dir + i + ".png";
+            Texture tex = new Texture(Gdx.files.internal(path));
             tex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
             textures.add(tex);
             frames[i] = new TextureRegion(tex);

@@ -21,6 +21,7 @@ import java.util.List;
  * 收藏室的展位与摆件（批5，占位绘制，批6 换正式图）：
  * 每个展位一个 y 排序实体——墙面挂位（画在墙上，永远在玩家后面）、小件展台、大件地台；空位是淡淡的底座/框，
  * 摆了东西就画类别色块 + 稀有度描边（小件）或大件剪影（复用 {@link WorldSprites}），名称标签由 {@link #drawLabels} 统一画。
+ * 批6：摆件换成正式像素图（墙面画框里 16x16 图标、展台上 16x16、地台上大件原尺寸精灵），画框按稀有度描边。
  */
 public final class DisplayRoomView {
 
@@ -84,6 +85,15 @@ public final class DisplayRoomView {
                 r(b, x + 8, y + 5, 1, 7);
                 return;
             }
+            Texture icon = Art.get().world(def.id);
+            if (icon != null) {
+                b.setColor(CodexPanel.rarityColor(def.rarity)); r(b, x, y, 16, 1); r(b, x, y + 15, 16, 1);   // 稀有度色画框
+                r(b, x, y, 1, 16); r(b, x + 15, y, 1, 16);
+                b.setColor(Color.WHITE);
+                b.draw(icon, x, y + 1);
+                WorldSprites.sparkle(b, px, x + 13, y + 13, time, 0.8f);
+                return;
+            }
             b.setColor(CodexPanel.rarityColor(def.rarity)); r(b, x + 3, y + 3, 10, 10);
             b.setColor(CodexPanel.categoryColor(def.category)); r(b, x + 4, y + 4, 8, 8);
             b.setColor(1f, 1f, 1f, 0.55f); r(b, x + 5, y + 10, 3, 1);
@@ -114,7 +124,8 @@ public final class DisplayRoomView {
                 r(b, x + 8, y + 12, 16, 1);
                 return;
             }
-            WorldSprites.drawLarge(b, px, def.id, x + 16, y + 10, 0.75f, time);
+            float s = Art.get().large(def.id) != null ? 1f : 0.75f;   // 正式精灵原尺寸，占位剪影缩小
+            WorldSprites.drawLarge(b, px, def.id, x + 16, y + 10, s, time);
         }
     }
 

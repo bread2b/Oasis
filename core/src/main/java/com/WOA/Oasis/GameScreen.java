@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 
+import com.WOA.Oasis.art.ArtPaths;
 import com.WOA.Oasis.collect.AcquisitionRecord;
 import com.WOA.Oasis.collect.CollectibleCatalog;
 import com.WOA.Oasis.collect.CollectibleDef;
@@ -164,7 +165,7 @@ public class GameScreen implements Screen {
             if (s.kind == CollectibleSpot.Kind.DIG || s.kind == CollectibleSpot.Kind.CHEST) continue;   // 埋在地下 / 在箱子里
             itemSprites.add(new WorldSprites.ItemSprite(s, Pixel.get()));
         }
-        cartTex = new Texture(Gdx.files.internal("buildings_c/cart.png"));
+        cartTex = new Texture(Gdx.files.internal(Gdx.files.internal(ArtPaths.CART).exists() ? ArtPaths.CART : "buildings_c/cart.png"));
         cartTex.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
         cartSprite = new WorldSprites.CartSprite(cart, cartTex, Pixel.get());
         displayView = new DisplayRoomView(Pixel.get(), collection.getDisplay());
@@ -194,7 +195,8 @@ public class GameScreen implements Screen {
         }
         if (cart.isHitched()) cart.place(area, player.getFootCenterX(), player.getFootCenterY() - HandCart.ROPE);
         if (newGame) {
-            hud.queueMessage("Welcome to the island!", 2.5f);
+            hud.openWelcome();   // 批6：开局先弹目标链 + 按键表（H 随时再打开）
+            hud.queueMessage("Welcome to the island!  (H: help & goals)", 3f);
             hud.queueMessage("Your tool shed is just east of the house - grab the Metal Detector (E)", 6f);
         }
         snapCamera();
@@ -548,6 +550,8 @@ public class GameScreen implements Screen {
             hud.togglePanel(Hud.Panel.COLLECTION);
         }
         if (!displayOpen && Gdx.input.isKeyJustPressed(Input.Keys.P)) hud.togglePanel(Hud.Panel.PHOTOS);
+        // H：操作说明 / 目标链（批6）
+        if (!displayOpen && Gdx.input.isKeyJustPressed(Input.Keys.H)) hud.togglePanel(Hud.Panel.HELP);
 
         // F5 存档
         if (Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
@@ -810,6 +814,7 @@ public class GameScreen implements Screen {
         hud.setLighting(tmpTint, lx, ly, holeR);
 
         hud.setDetector(tools.isSelected(ToolType.METAL_DETECTOR), toolSystem.signal(area, fx, fy));
+        hud.setGoalChain(hud.getPanel() == Hud.Panel.HELP ? toolSystem.goalChain() : null);
         hud.setOxygen(area == AreaId.WRECK ? oxygen : -1f);
         DisplayLayout shown = collection.getDisplay();
         hud.setObjective(area == AreaId.HOUSE

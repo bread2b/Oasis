@@ -8,6 +8,7 @@ import com.WOA.Oasis.tools.ToolType;
 /**
  * 5 种道具的占位图标（12x12 “像素格”色块拼成，按 size 缩放；批6 换正式像素图标）。
  * 1990s 电子/工业风配色：米灰塑料、橙黄警示、黑色橡胶。
+ * 批6：优先画正式图标 collectathon/tools/&lt;tool&gt;.png（24x24，{@link Art}）；未获得时压暗成剪影。缺图时退回色块。
  */
 public final class ToolIcons {
 
@@ -15,6 +16,14 @@ public final class ToolIcons {
 
     /** 在 (x,y) 画边长 size 的图标；dim = 未获得（暗剪影） */
     public static void draw(SpriteBatch b, Texture px, ToolType t, float x, float y, float size, boolean dim) {
+        Texture icon = Art.get().tool(t);
+        if (icon != null) {
+            if (dim) b.setColor(0.16f, 0.15f, 0.19f, 0.9f);
+            else b.setColor(1f, 1f, 1f, 1f);
+            b.draw(icon, Math.round(x), Math.round(y), Math.round(size), Math.round(size));
+            b.setColor(1f, 1f, 1f, 1f);
+            return;
+        }
         float u = size / 12f;
         switch (t) {
             case METAL_DETECTOR -> {

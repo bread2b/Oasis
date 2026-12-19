@@ -19,6 +19,8 @@ import com.WOA.Oasis.transport.HandCart;
  * - 稀有蝴蝶：夜里发蓝光、扇翅膀；
  * - 大型 5 件：各自的色块剪影（踏板车 / 街机柜 / 螺旋桨 / 摩托艇 / 雕像），装上推车后画在车斗里；
  * - 手推车：复用 buildings_c/cart.png（32x20）。
+ * 批6：有正式图（{@link Art}：collectibles/world/&lt;id&gt;.png 16x16、collectibles/large/&lt;id&gt;.png）就画图，
+ * 保留影子/上下浮动/闪光；图缺失时退回下面的色块占位。
  */
 public final class WorldSprites {
 
@@ -125,9 +127,18 @@ public final class WorldSprites {
         r(b, px, cx, cy - len, 1, len * 2 + 1);
     }
 
-    /** 小件：影子 + 稀有度描边 + 类别色块 + 高光 */
+    /** 小件：影子 + 16x16 正式图标（上下浮动）+ 闪光；没有图标时：稀有度描边 + 类别色块 + 高光 */
     static void drawSmall(SpriteBatch b, Texture px, CollectibleDef d, float cx, float by, float time) {
         float bob = MathUtils.sin(time * 2.4f + cx) > 0.7f ? 1f : 0f;
+        Texture icon = Art.get().world(d.id);
+        if (icon != null) {
+            b.setColor(0f, 0f, 0f, 0.28f);
+            r(b, px, cx - 5, by - 1, 10, 2);
+            b.setColor(Color.WHITE);
+            b.draw(icon, Math.round(cx - 8), Math.round(by - 1 + bob));
+            sparkle(b, px, cx + 5, by + 13, time, 1f);
+            return;
+        }
         b.setColor(0f, 0f, 0f, 0.28f);
         r(b, px, cx - 5, by - 1, 10, 2);
         b.setColor(CodexPanel.rarityColor(d.rarity));
@@ -162,6 +173,15 @@ public final class WorldSprites {
 
     /** 塔顶平台上的实验性气象装置：风速杯 + 碟形天线 + 闪灯 */
     static void drawWeatherDevice(SpriteBatch b, Texture px, float x, float y, float time) {
+        Texture icon = Art.get().world("weather_device");
+        if (icon != null) {
+            b.setColor(Color.WHITE);
+            b.draw(icon, x, y);
+            boolean blink = ((int) (time * 2f) & 1) == 0;
+            if (blink) { b.setColor(1f, 0.3f, 0.2f, 1f); r(b, px, x + 9, y + 12, 1, 1); }
+            sparkle(b, px, x + 14, y + 12, time, 1f);
+            return;
+        }
         c(b, 0x6F6D66FF); r(b, px, x + 7, y, 2, 12);
         c(b, 0xD9D6CAFF); r(b, px, x + 2, y + 4, 8, 5);
         float spin = MathUtils.sin(time * 8f);
@@ -176,6 +196,16 @@ public final class WorldSprites {
      */
     static void drawLarge(SpriteBatch b, Texture px, String id, float cx, float by, float s, float time) {
         if (id == null) return;
+        // 正式图：原尺寸画大件精灵（地上 / 大件地台）；缩小场合（推车车斗）画 16x16 版本，避免非整数缩放
+        Texture tex = s >= 0.95f ? Art.get().large(id) : Art.get().world(id);
+        if (tex != null) {
+            float bob = "motorboat".equals(id) && s >= 1f ? Math.round(MathUtils.sin(time * 1.6f)) : 0f;
+            b.setColor(Color.WHITE);
+            b.draw(tex, Math.round(cx - tex.getWidth() / 2f), Math.round(by - (s >= 0.95f ? 3 : 0) + bob));
+            if ("motorboat".equals(id) && s >= 1f) { b.setColor(1f, 1f, 1f, 0.5f); r(b, px, cx - 22, by + 1 + bob, 42, 1); }
+            if (s >= 1f) sparkle(b, px, cx + 10, by + 18, time, 0.9f);
+            return;
+        }
         b.setColor(0f, 0f, 0f, 0.25f);
         r(b, px, cx - 14 * s, by - 2 * s, 28 * s, 3 * s);
         switch (id) {
